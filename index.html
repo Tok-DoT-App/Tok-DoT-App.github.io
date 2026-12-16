@@ -3641,6 +3641,8 @@ iframe {
   color: transparent;
   appearance: none;
   -webkit-appearance: none;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
 }
 
 /* ⟳ */
@@ -3663,9 +3665,14 @@ iframe {
   box-shadow:0 4px 10px rgba(255,75,43,.45);
 }
 
+.reloadFab:focus,
+.reloadFab:focus-visible{
+  outline:none;
+}
+
 .reloadFab:active{
-  transform:translateY(1px);
-  box-shadow:0 2px 5px rgba(255,75,43,.35) inset;
+  transform:scale(0.95);
+  box-shadow:0 3px 8px rgba(0,0,0,0.28);
 }
 
 /* -------------------------- リロードボタンCSS -------------------------- */
@@ -3742,7 +3749,43 @@ iframe {
 
 /* -------------------------- インフォメーションボタンCSS -------------------------- */
 
+.official-site-fab {
+  position: fixed;
+  top: 610px;
+  right: 65px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 2px solid rgba(255,255,255,0.65);
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: 0 3px 8px rgba(0,0,0,0.28);
+  cursor: pointer;
+  z-index: 100;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
 
+#officialSiteConfirmModal {
+  z-index: 10050;
+}
+
+.official-site-fab img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: scale(1.12);
+}
+
+.official-site-fab:active {
+  transform: scale(0.95);
+}
 
 /* ==========================================
    Double Bite!! データ引継ぎボタン
@@ -3812,9 +3855,9 @@ iframe {
 
 .revivalFab {
     position: fixed;
-    left: 80%;
+    left: 65px;
     top: 610px;
-    transform: translateX(-50%);
+    transform: none;
 
     width: 36px;
     height: 36px;
@@ -3857,7 +3900,7 @@ iframe {
 }
 
 .revivalFab:active {
-    transform: translateX(-50%) scale(0.95);
+    transform: scale(0.95);
     box-shadow: 0 2px 5px rgba(103, 58, 183, 0.35) inset;
 }
 
@@ -4576,6 +4619,16 @@ iframe {
   class="app-info-btn"
   aria-label="インフォメーション">
   i
+</button>
+
+<button
+  type="button"
+  id="officialSiteBtn"
+  class="official-site-fab"
+  onclick="showOfficialSiteConfirm()"
+  aria-label="Tok.DoT公式サイト"
+  title="Tok.DoT公式サイト">
+  <img src="images/icon-512.png" alt="">
 </button>
 
 
@@ -6039,6 +6092,15 @@ QRコードの生成・読み取りなどに使用するプログラムライブ
 
 </div>
 
+<div id="officialSiteConfirmModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="officialSiteConfirmMessage">
+  <div class="modal-box">
+    <p id="officialSiteConfirmMessage">Tok.DoT公式サイトを開きますが、<br>よろしいですか？</p>
+    <div class="modal-buttons">
+      <button type="button" class="btn-cancel" onclick="closeOfficialSiteConfirm()">キャンセル</button>
+      <button type="button" class="btn-ok" onclick="openOfficialSite()">OK</button>
+    </div>
+  </div>
+</div>
 
 <!-- ==================== リロード確認ダイアログ ==================== -->
 <div id="exitConfirm" style="
@@ -10233,6 +10295,19 @@ function showExitConfirm(){
 
   modal.style.display = "flex";
 
+}
+
+function showOfficialSiteConfirm() {
+  document.getElementById("officialSiteConfirmModal").classList.add("active");
+}
+
+function closeOfficialSiteConfirm() {
+  document.getElementById("officialSiteConfirmModal").classList.remove("active");
+}
+
+function openOfficialSite() {
+  closeOfficialSiteConfirm();
+  window.open("https://tokdot.github.io/", "_blank", "noopener,noreferrer");
 }
 
 // ----------------------------
