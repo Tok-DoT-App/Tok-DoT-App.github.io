@@ -5921,25 +5921,6 @@ QRコードの生成・読み取りなどに使用するプログラムライブ
       今後の釣果アップにもぜひお役立てください。
     </p>
 
-<h4 class="accordion-toggle nested">
-  ※釣果メモリー機能のご注意
-</h4>
-
-<div class="accordion-content nested">
-
-  <p class="note">
-    仕様上、時間帯をまたいだ減算には対応していません。
-例えば、6時59分ごろに2匹カウントし、
-7時台になってから▼ボタンで1匹減算した場合、
-6時台の記録は減算されません。そのため、
-カウンターの合計と釣果ログレポートの合計数に
-差が生じる場合があります。
-あらかじめご了承ください。
-
-  </p>
-
-</div>
-
   </div>
 
   <!-- ② -->
@@ -7490,13 +7471,21 @@ function createHourBar(count) {
 
 // ==================== 時間別カウント減算対応 ====================
 function subtractSoloHourlyCount(type, count = 1) {
-  const hour = new Date().getHours();
+  let remaining = count;
+  const currentHour = new Date().getHours();
 
-  soloHourlyHistory[type][hour] = Math.max(0, soloHourlyHistory[type][hour] - count);
-  soloHourlyHistory.total[hour] = Math.max(0, soloHourlyHistory.total[hour] - count);
+  for (let hour = currentHour; hour >= 0 && remaining > 0; hour--) {
+    const decrement = Math.min(remaining, liveHourlyHistory[type][hour]);
+    if (decrement === 0) continue;
 
-  liveHourlyHistory[type][hour] = Math.max(0, liveHourlyHistory[type][hour] - count);
-  liveHourlyHistory.total[hour] = Math.max(0, liveHourlyHistory.total[hour] - count);
+    liveHourlyHistory[type][hour] -= decrement;
+    liveHourlyHistory.total[hour] = Math.max(0, liveHourlyHistory.total[hour] - decrement);
+
+    soloHourlyHistory[type][hour] = Math.max(0, soloHourlyHistory[type][hour] - decrement);
+    soloHourlyHistory.total[hour] = Math.max(0, soloHourlyHistory.total[hour] - decrement);
+
+    remaining -= decrement;
+  }
 
   saveLiveHourlyHistory(); // ★ 永続化
 

@@ -6168,6 +6168,20 @@ z-index:
 
 }
 
+.sasoi-highscore-reset-button.sasoi-debug-reset-confirm-button{
+
+  background:
+    linear-gradient(
+      to bottom,
+      #e85a5a 0%,
+      #c93636 55%,
+      #a92323 100%
+    );
+
+  color:#FFFFFF;
+
+}
+
 
 /* =================================
    押したとき
@@ -6722,13 +6736,17 @@ right:20px;
 
 width:100px;
 
+height:20px;
+
 bottom:-6px;
 
 z-index:9999;
 
 padding:2px 6px;
 
-font-size:12px;
+font-family:"Yuji Boku",serif;
+
+font-size:10px;
 
 font-weight:bold;
 
@@ -9219,12 +9237,53 @@ area.innerHTML = `
 type="button"
 id="sasoiDebugUnlockResetBtn"
 class="sasoi-debug-unlock-reset-btn"
-onclick="resetSasoiDebugAll()"
-
 >
 
 全履歴リセット </button>
 
+<!-- ======================= 全履歴リセット確認モーダル ======================= -->
+
+<div
+  id="sasoiDebugResetConfirmModal"
+  class="sasoi-highscore-reset-modal"
+>
+
+  <div
+    class="sasoi-highscore-reset-panel"
+    id="sasoiDebugResetConfirmPanel"
+  >
+
+    <div class="sasoi-highscore-reset-title">
+      全履歴リセット
+    </div>
+
+    <div class="sasoi-highscore-reset-message">
+      誘いの名人の全履歴をリセットしますか？
+    </div>
+
+    <div class="sasoi-highscore-reset-buttons">
+
+      <button
+        type="button"
+        id="sasoiDebugResetConfirmCancel"
+        class="sasoi-highscore-reset-button cancel"
+      >
+        キャンセル
+      </button>
+
+      <button
+        type="button"
+        id="sasoiDebugResetConfirmOK"
+        class="sasoi-highscore-reset-button ok sasoi-debug-reset-confirm-button"
+      >
+        リセット
+      </button>
+
+    </div>
+
+  </div>
+
+</div>
 
 </div>
 
@@ -9577,12 +9636,12 @@ onclick="resetSasoiDebugAll()"
 
           <h4>🔓 隠しボタン</h4>
 
-          <p><strong>「誘いの名人」のタイトルを10回タップ</strong>すると、隠しリセットボタンが出現します。</p>
+          <p><strong>「誘いの名人」のタイトルを10回タップ</strong>すると、全履歴リセットボタンが出現します。</p>
 
           <div class="sasoi-info-warning">
             <strong>⚠ 注意！</strong>
-            <p>裏コマンドなので、確認画面は出ません。</p>
-            <p>隠しリセットボタンを1回タップすると、各ハイスコアと誘技クリアの記録が消えます。</p>
+            <p>全履歴リセットボタンをタップすると、確認画面が表示されます。</p>
+            <p>確認画面で「リセット」を選ぶと、各ハイスコアと誘技クリアの記録が消去されます。</p>
           </div>
 
           <p>あなたの思い出は消えませんが、記録をリセットして、初心に戻って誘技することができます。</p>
@@ -23597,17 +23656,35 @@ document.getElementById(
 "sasoiDebugUnlockResetBtn"
 );
 
+const resetModal =
+document.getElementById(
+"sasoiDebugResetConfirmModal"
+);
+
+const resetCancel =
+document.getElementById(
+"sasoiDebugResetConfirmCancel"
+);
+
+const resetConfirm =
+document.getElementById(
+"sasoiDebugResetConfirmOK"
+);
+
 // ==========================================
 // ◎ 要素確認
 // ==========================================
 
 if(
 !commandArea ||
-!resetBtn
+!resetBtn ||
+!resetModal ||
+!resetCancel ||
+!resetConfirm
 ){
 
 console.log(
-"🎮 隠しコマンド初期化失敗：対象エリアまたはボタンがありません"
+"🎮 隠しコマンド初期化失敗：必要な表示要素がありません"
 );
 
 return;
@@ -23623,6 +23700,76 @@ sasoiDebugTapCount =
 
 resetBtn.classList.remove(
 "show"
+);
+
+resetBtn.addEventListener(
+"click",
+function(event){
+
+event.preventDefault();
+event.stopPropagation();
+
+resetModal.style.display =
+"flex";
+
+}
+);
+
+resetCancel.addEventListener(
+"click",
+function(event){
+
+event.preventDefault();
+event.stopPropagation();
+
+resetModal.style.display =
+"none";
+
+}
+);
+
+resetConfirm.addEventListener(
+"click",
+function(event){
+
+event.preventDefault();
+event.stopPropagation();
+
+if(
+typeof window.resetSasoiDebugAll !==
+"function"
+){
+
+console.error(
+"🎮 全履歴リセット失敗：リセット処理が見つかりません"
+);
+
+return;
+
+}
+
+window.resetSasoiDebugAll();
+
+resetModal.style.display =
+"none";
+
+}
+);
+
+resetModal.addEventListener(
+"click",
+function(event){
+
+if(
+event.target === resetModal
+){
+
+resetModal.style.display =
+"none";
+
+}
+
+}
 );
 
 // ==========================================
