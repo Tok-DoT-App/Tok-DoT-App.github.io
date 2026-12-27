@@ -401,6 +401,52 @@ button.btn-solo:active {
   text-shadow: 0 0 0 rgba(0,0,0,0);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  #soloBtn {
+    position: relative;
+  }
+
+  #soloBtn::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    --ring: radial-gradient(circle closest-side, transparent 87%,
+      rgba(145, 225, 255, .09) 93%, rgba(190, 240, 255, .32) 97%, transparent 100%);
+    background-image: var(--ring), var(--ring);
+    background-position: center;
+    background-repeat: no-repeat;
+    opacity: 0;
+    animation: soloButtonRipple 20s linear 7s infinite;
+  }
+
+  #soloBtn::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(115deg,
+      transparent 42%, rgba(255,255,255,.08) 48%,
+      rgba(255,255,255,.18) 50%, transparent 58%
+    ) 100% 50% / 250% 100% no-repeat;
+    animation: soloButtonSheen 20s linear 17s infinite;
+  }
+}
+
+@keyframes soloButtonRipple {
+  0% { background-size: 0% 600%, 0% 600%; opacity: 0; }
+  1.5% { background-size: 22% 600%, 0% 600%; opacity: 1; }
+  6% { background-size: 82% 600%, 60% 600%; opacity: .65; }
+  10%, 100% { background-size: 132% 600%, 110% 600%; opacity: 0; }
+}
+
+@keyframes soloButtonSheen {
+  0% { background-position: 100% 50%; }
+  7%, 100% { background-position: 0% 50%; }
+}
+
 /* =====================================
    リーダーエントリー専用（穏やかパープル系・中段）
    ===================================== */
@@ -1425,6 +1471,60 @@ font-family: 'Alfa Slab One', cursive;
   display: block;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .counter-solo-sub .home-tagline {
+    position: relative;
+    display: inline-block;
+    white-space: nowrap;
+  }
+
+  .home-tagline > span {
+    display: inline-block;
+    animation: taglineType 1.2s steps(10) .4s backwards;
+  }
+
+  @supports ((background-clip: text) or (-webkit-background-clip: text)) {
+    .home-tagline > span {
+      background: linear-gradient(110deg, #16a085 43%, #fff 50%, #16a085 57%) 100% 0 / 250% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: taglineType 1.2s steps(10) .4s backwards,
+                 taglineShine 10s linear 1.75s infinite;
+    }
+  }
+
+  .home-tagline::after {
+    content: "";
+    position: absolute;
+    right: -.25em;
+    bottom: -.16em;
+    width: 1.8em;
+    height: 1.8em;
+    background: radial-gradient(white 12%, #ffe586 38%, #e5a628 72%);
+    clip-path: polygon(50% 0, 59% 40%, 100% 50%, 59% 60%, 50% 100%, 41% 60%, 0 50%, 41% 40%);
+    opacity: 0;
+    pointer-events: none;
+    animation: taglineSpark 10s ease-out 2.24s infinite;
+  }
+}
+
+@keyframes taglineType {
+  from { clip-path: inset(0 100% 0 0); }
+  to   { clip-path: inset(0); }
+}
+
+@keyframes taglineShine {
+  0% { background-position: 100% 0; }
+  7%, 100% { background-position: 0 0; }
+}
+
+@keyframes taglineSpark {
+  0% { opacity: 0; transform: scale(0) rotate(-40deg); }
+  1.5% { opacity: 1; transform: scale(1) rotate(0); }
+  5%, 100% { opacity: 0; transform: scale(0) rotate(45deg); }
+}
+
 /* みんなでテント用メイン文字 */
 .counter-group-main {
   font-family: 'Kosugi Maru', monospace;
@@ -1472,6 +1572,19 @@ font-family: 'Alfa Slab One', cursive;
   0%   { background-position:   0% 50%; }
   50%  { background-position: 100% 50%; }
   100% { background-position:   0% 50%; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #entryScreen #soloMain.gradient {
+    animation: sparkleMove 6s ease-in-out infinite,
+               soloTitleRise .5s ease-out;
+  }
+}
+
+@keyframes soloTitleRise {
+  0%   { opacity: 0; transform: translateY(.45em) scale(.95); }
+  65%  { opacity: 1; transform: translateY(-.1em) scale(1.025); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 /* ------------------- お天気と日時（2段表示＋調整版） ------------------- */
@@ -2241,6 +2354,65 @@ font-family: 'Alfa Slab One', cursive;
 @keyframes frameInRight {
   0% { opacity:0; transform: translateX(60px); }
   100% { opacity:1; transform: translateX(0); }
+}
+
+#biteTitle span,
+#biteSub span {
+  display: inline-block;
+  transform-origin: 50% 15%;
+}
+
+#biteSub.fishing {
+  --bite-lift-delay: 1.5s;
+  --bite-delay: .8s;
+}
+
+#biteTitle.fishing span,
+#biteSub.fishing span {
+  --stagger: 0s;
+  animation: biteLift .85s linear calc(1s + var(--bite-lift-delay, 0s) + var(--stagger)) forwards,
+             biteReturn .72s ease-in calc(4.38s + var(--bite-delay, 0s) + var(--stagger)) forwards;
+}
+
+#biteTitle.fishing span + span,
+#biteSub.fishing span + span {
+  --stagger: .55s;
+}
+
+@keyframes biteLift {
+  0%   { transform: translateY(0); animation-timing-function: ease-out; }
+  20%  { transform: translateY(-.65em) rotate(-18deg); animation-timing-function: ease-in; }
+  33%  { transform: translateY(-.42em) rotate(12deg); animation-timing-function: ease-in; }
+  100% { transform: translateY(-110vh) rotate(-5deg); }
+}
+
+@keyframes biteReturn {
+  0%   { transform: translateY(-110vh) rotate(-5deg); }
+  70%  { transform: translateY(.08em) rotate(8deg); animation-timing-function: ease-out; }
+  85%  { transform: translateY(-.16em) rotate(-5deg); }
+  100% { transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #entryScreen .title-main > span {
+    display: inline-block;
+    transform-origin: 50% 15%;
+    animation: homeBiteLoop 10s linear 3s infinite;
+  }
+
+  #entryScreen .title-main > span + span {
+    animation-delay: 3.55s;
+  }
+}
+
+@keyframes homeBiteLoop {
+  0%   { transform: translateY(0); animation-timing-function: ease-out; }
+  1.7% { transform: translateY(-.65em) rotate(-18deg); animation-timing-function: ease-in; }
+  2.8% { transform: translateY(-.42em) rotate(12deg); animation-timing-function: ease-in; }
+  8.5%, 15% { transform: translateY(-110vh) rotate(-5deg); animation-timing-function: ease-in; }
+  20%  { transform: translateY(.08em) rotate(8deg); animation-timing-function: ease-out; }
+  21%  { transform: translateY(-.16em) rotate(-5deg); animation-timing-function: ease-in; }
+  22.2%, 100% { transform: translateY(0); }
 }
 
 @keyframes floatUp {
@@ -3480,23 +3652,80 @@ iframe {
 
     top:-1px;
 
-    animation:infoEyeBlink 11s infinite;
-
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  #helpModal.show .info-bite-title > span,
+  #helpModal.show .info-bite-sub > span {
+    display: inline-block;
+    transform-origin: 50% 15%;
+    --stagger: 0s;
+    animation: infoBiteMain 20s linear calc(1s + var(--stagger)) infinite;
+  }
 
-@keyframes infoEyeBlink{
+  #helpModal.show .info-bite-sub > span {
+    animation-name: infoBiteSub;
+    animation-delay: calc(2.5s + var(--stagger));
+  }
 
-    0%,12%,15%,63%,66%,69%,72%,100%{
-        transform:scaleY(1);
-    }
+  #helpModal.show :is(.info-bite-title, .info-bite-sub) > span + span {
+    --stagger: .55s;
+  }
 
-    13%,64%,70%{
-        transform:scaleY(.08);
-    }
+  #helpModal.show .info-bite-title > span + span {
+    animation-name: infoBiteMainSecond;
+  }
 
+  #helpModal.show .info-bite-sub > span + span {
+    animation-name: infoBiteSubSecond;
+  }
+
+  #helpModal.show .info-eye {
+    animation: infoEyeBlink 20s ease 5.74s infinite;
+  }
 }
 
+/* 20秒周期。釣り上げは0.55秒差、着地は0.24秒差。 */
+@keyframes infoBiteMain {
+  0%, 18.5%, 100% { transform: translateY(0); opacity: 1; }
+  .85% { transform: translateY(-.55em) rotate(-16deg); }
+  1.4% { transform: translateY(-.35em) rotate(10deg); opacity: 1; }
+  4.25%, 16.9% { transform: translateY(-1.6em) rotate(-5deg); opacity: 0; animation-timing-function: ease-in; }
+  18% { transform: translateY(.08em) rotate(8deg); opacity: 1; }
+  18.25% { transform: translateY(-.12em) rotate(-5deg); }
+}
+
+@keyframes infoBiteMainSecond {
+  0%, 16.95%, 100% { transform: translateY(0); opacity: 1; }
+  .85% { transform: translateY(-.55em) rotate(-16deg); }
+  1.4% { transform: translateY(-.35em) rotate(10deg); opacity: 1; }
+  4.25%, 15.35% { transform: translateY(-1.6em) rotate(-5deg); opacity: 0; animation-timing-function: ease-in; }
+  16.45% { transform: translateY(.08em) rotate(8deg); opacity: 1; }
+  16.7% { transform: translateY(-.12em) rotate(-5deg); }
+}
+
+@keyframes infoBiteSub {
+  0%, 15%, 100% { transform: translateY(0); opacity: 1; }
+  .85% { transform: translateY(-.55em) rotate(-16deg); }
+  1.4% { transform: translateY(-.35em) rotate(10deg); opacity: 1; }
+  4.25%, 13.4% { transform: translateY(-1.6em) rotate(-5deg); opacity: 0; animation-timing-function: ease-in; }
+  14.5% { transform: translateY(.08em) rotate(8deg); opacity: 1; }
+  14.75% { transform: translateY(-.12em) rotate(-5deg); }
+}
+
+@keyframes infoBiteSubSecond {
+  0%, 13.45%, 100% { transform: translateY(0); opacity: 1; }
+  .85% { transform: translateY(-.55em) rotate(-16deg); }
+  1.4% { transform: translateY(-.35em) rotate(10deg); opacity: 1; }
+  4.25%, 11.85% { transform: translateY(-1.6em) rotate(-5deg); opacity: 0; animation-timing-function: ease-in; }
+  12.95% { transform: translateY(.08em) rotate(8deg); opacity: 1; }
+  13.2% { transform: translateY(-.12em) rotate(-5deg); }
+}
+
+@keyframes infoEyeBlink {
+  0%, 1.1%, 2.2%, 100% { transform: scaleY(1); }
+  .55%, 1.65% { transform: scaleY(.1); }
+}
 
 #infoLeft,
 #infoRight{
@@ -4322,12 +4551,12 @@ iframe {
 <div id="entryScreen" class="screen active">
 
 <div class="title-container">
-<span class="title-main">Double Bite!!</span>
+<span class="title-main">Double Bite<span>!</span><span>!</span></span>
 </div>
 
 <!-- さあ、始めよう -->
 <div class="counter-solo-main gradient" id="soloMain"></div>
-<div class="counter-solo-sub">--- その一瞬を重ねよう。---</div>
+<div class="counter-solo-sub">--- <span class="home-tagline"><span>その一瞬を重ねよう。</span></span>---</div>
 
 <button id="soloBtn" class="btn-solo"
         onclick="enterSoloCounterWithConfirm()">
@@ -5309,11 +5538,11 @@ QRコードの生成・読み取りなどに使用するプログラムライブ
 </div>
 
   <div class="info-bite-title">
-    Bite!!
+    Bite<span>!</span><span>!</span>
   </div>
 
   <div class="info-bite-sub">
-    ダブル バイト!!
+    ダブル バイト<span>!</span><span>!</span>
   </div>
 
 </div>
@@ -6316,14 +6545,14 @@ function playTitleSequence() {
           font-family: 'Alfa Slab One', cursive;
           font-size:3.0rem;
           opacity:0;
-        ">Bite!!</div>
+        ">Bite<span>!</span><span>!</span></div>
 
         <div id="biteSub" style="
           margin-top:6px;
           font-family:'Kosugi Maru',sans-serif;
           font-size:1.2rem;
           opacity:0;
-        ">ダブル バイト!!</div>
+        ">ダブル バイト<span>!</span><span>!</span></div>
       </div>
     `;
 
@@ -6368,6 +6597,8 @@ setTimeout(() => {
 // ⑥ Bite!!
 setTimeout(() => {
   T.style.animation = 'frameInRight 1s ease forwards';
+  T.classList.add('fishing');
+  S.classList.add('fishing');
 }, 8100); // 6700 + 1.4sくらい
 
 // ⑦ ダブルバイト!!（必ず表示）
@@ -6395,8 +6626,8 @@ function blinkEyes() {
   void leftEye.offsetWidth;
   void rightEye.offsetWidth;
 
-  leftEye.style.animation = 'eyeBlink .35s ease';
-  rightEye.style.animation = 'eyeBlink .35s ease';
+  leftEye.style.animation = 'eyeBlink .22s ease';
+  rightEye.style.animation = 'eyeBlink .22s ease';
 }
 
 // ---------------------------------
@@ -6418,13 +6649,13 @@ setTimeout(() => {
 },12600);
 
 // ---------------------------------
-// 白フェード後 少し待って瞬き
+// 日本語の最後の「!」が戻ったら瞬き
 // ---------------------------------
 setTimeout(() => {
 
   blinkEyes();
 
-}, 13200);
+}, 14550);
 
 
 // ---------------------------------
@@ -6434,7 +6665,7 @@ setTimeout(() => {
 
   blinkEyes();
 
-}, 13550);
+}, 14770);
 
 }, 5500);
 
@@ -6459,6 +6690,13 @@ setTimeout(() => {
   entry.style.display = 'block';
   entry.classList.add('active');
 
+  if (app?.animate && window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+    app.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 500,
+      easing: 'ease-out'
+    });
+  }
+
 // ============================
   // 戻るボタン対策 初期履歴
   // ============================
@@ -6469,7 +6707,7 @@ setTimeout(() => {
   );
 
 
-}, 20500);
+}, 21390);
 
 }
 // ----------------------------------- タイトル演出関数 -----------------------------------
