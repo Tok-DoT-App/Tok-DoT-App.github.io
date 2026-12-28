@@ -187,6 +187,76 @@ rgba(
 
 }
 
+/* 10回タップの判定枠は固定し、文字だけを動かす */
+.sasoi-title-text{
+  display:inline-block;
+  position:relative;
+  pointer-events:none;
+}
+
+@media (prefers-reduced-motion: no-preference){
+  .sasoi-title{
+    --title-cycle:16s;
+    animation:sasoiTitleFade var(--title-cycle) ease-in-out infinite;
+  }
+
+  .sasoi-title-text{
+    --arrival-delay:.6s;
+    --travel-time:.32s;
+    animation:sasoiTitleEnter var(--title-cycle) cubic-bezier(.2,.45,.55,.85) calc(var(--arrival-delay) - var(--travel-time)) infinite backwards;
+  }
+
+  /* タン｜タタ｜タン｜タン */
+  .sasoi-title-text:nth-child(2){ --arrival-delay:1.125s; }
+  .sasoi-title-text:nth-child(3){ --arrival-delay:1.3s; }
+  .sasoi-title-text:nth-child(4){ --arrival-delay:1.65s; }
+  .sasoi-title-text:nth-child(5){ --arrival-delay:2.175s; }
+
+  .sasoi-title-text::before{
+    content:"";
+    position:absolute;
+    left:50%;
+    top:50%;
+    width:50px;
+    height:50px;
+    border:2px solid rgba(255,255,255,.55);
+    border-radius:50%;
+    box-sizing:border-box;
+    box-shadow:0 0 5px rgba(255,255,255,.35);
+    opacity:0;
+    pointer-events:none;
+    animation:sasoiTitleRipple var(--title-cycle) ease-out var(--arrival-delay) infinite;
+  }
+
+  /* Restart the entrance after the last counter overlay closes. */
+  body:has(.ac-solo-modal.active, .modal.active, #soloGraphModal:not(.hidden),
+           #baitSettingModal[style*="display: flex"], #nicknameModal[style*="display: flex"])
+    :is(.sasoi-title, .sasoi-title-text),
+  body:has(.ac-solo-modal.active, .modal.active, #soloGraphModal:not(.hidden),
+           #baitSettingModal[style*="display: flex"], #nicknameModal[style*="display: flex"])
+    .sasoi-title-text::before{
+    animation:none;
+  }
+}
+
+/* 16s cycle: 2% = .32s travel, 5% = .8s ripple. */
+@keyframes sasoiTitleFade{
+  0%, 81% { opacity:1; }
+  88%, 100% { opacity:0; }
+}
+
+@keyframes sasoiTitleRipple{
+  0%    { transform:translate(-50%,-50%) scale(.35); opacity:1; }
+  .625% { transform:translate(-50%,-50%) scale(1.2); opacity:.95; }
+  5%, 100% { transform:translate(-50%,-50%) scale(3); opacity:0; }
+}
+
+@keyframes sasoiTitleEnter{
+  0% { transform:translateX(330px); opacity:1; }
+  2%, 87.99% { transform:translateX(0); opacity:1; }
+  88%, 100% { transform:translateX(0); opacity:0; }
+}
+
 
 /* =================================
    タイトル周囲の淡い光
@@ -383,6 +453,25 @@ rgba(
 
 }
 
+
+@media (prefers-reduced-motion: no-preference){
+  .sasoi-start-sheen{
+    position:absolute;
+    inset:0;
+    border-radius:inherit;
+    pointer-events:none;
+    background:linear-gradient(115deg,
+      transparent 41%, rgba(255,255,255,.12) 48%,
+      rgba(255,255,240,.38) 50%, transparent 57%
+    ) 100% 50% / 250% 100% no-repeat;
+    animation:sasoiStartSheen 12s linear 3s infinite;
+  }
+}
+
+@keyframes sasoiStartSheen{
+  0% { background-position:100% 50%; }
+  8%, 100% { background-position:0% 50%; }
+}
 
 /* =================================
    ボタン外側の和紙光
@@ -9153,7 +9242,7 @@ area.innerHTML = `
   id="sasoiMenu"
 >
 
-<div class="sasoi-title" id="sasoiDebugCommandArea">誘いの名人</div>
+<div class="sasoi-title" id="sasoiDebugCommandArea"><span class="sasoi-title-text">誘</span><span class="sasoi-title-text">い</span><span class="sasoi-title-text">の</span><span class="sasoi-title-text">名</span><span class="sasoi-title-text">人</span></div>
 
 
 <!-- =================================
@@ -9203,7 +9292,7 @@ area.innerHTML = `
     id="sasoiStartBtn"
   >
 
-    スタート
+    スタート<span class="sasoi-start-sheen" aria-hidden="true"></span>
 
   </button>
 

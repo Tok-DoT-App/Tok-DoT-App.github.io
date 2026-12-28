@@ -1814,6 +1814,7 @@ font-family: 'Alfa Slab One', cursive;
 
 /* 本体 */
 .graph-modal-content {
+  --report-row-height: 34px;
   position: relative;
   width: 100%;
   max-width: 380px;
@@ -1831,18 +1832,27 @@ font-family: 'Alfa Slab One', cursive;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 12px;
+  padding: 12px 12px 6px;
   position: relative;
 }
 
 .graph-modal-header .header-left {
-  width: 40px; /* バランス用（空） */
+  display: none;
 }
 
 .graph-modal-header .header-center {
   flex: 1;
-  text-align: center;
+  text-align: left;
+  font-size: 15px;
   font-weight: bold;
+}
+
+#recordCount {
+  display: block;
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: normal;
+  color: #526965;
 }
 
 .graph-modal-header .header-right {
@@ -1883,8 +1893,13 @@ font-family: 'Alfa Slab One', cursive;
 #saveSoloResult,
 #deleteSoloResult,
 #closeGraphModal {
-  background: none;
-  border: none;
+  width: 38px;
+  height: var(--report-row-height);
+  box-sizing: border-box;
+  margin: 0;
+  border-radius: 8px;
+  background: #f4f8f7;
+  border: 1px solid #dae5e3;
   font-size: 18px;
   padding: 4px;
   cursor: pointer;
@@ -1893,21 +1908,41 @@ font-family: 'Alfa Slab One', cursive;
 /* タブボタン */
 .graph-tab-buttons {
   display: flex;
-  justify-content: space-around;
-  margin: 8px 0;
+  gap: 4px;
+  margin: 12px 12px 2px;
 }
 
 .tab-btn {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
   flex: 1;
-  padding: 6px 0;
-  margin: 0 4px;
+  height: 42px;
+  box-sizing: border-box;
+  padding: 0;
+  margin: 0;
   border: 1px solid #bbb;
-  border-radius: 6px;
+  border-radius: 15px 15px 3px 3px;
   background: #f0f0f0;
   cursor: pointer;
   font-weight: bold;
   transition: background 0.2s, border-color 0.2s;
   color: #777;
+}
+
+.report-counter:not([hidden]) {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: white;
+  font-weight: bold;
+  line-height: 1;
+  text-shadow: 0 1px 2px #333;
+  box-shadow: inset 2px 2px 3px #0006, inset -2px -2px 3px #fff4;
 }
 
 .tab-btn[data-target="left"] {
@@ -1922,24 +1957,61 @@ font-family: 'Alfa Slab One', cursive;
   color: #004B87;
 }
 
+.tab-btn[data-target="total"] .report-counter {
+  outline: 1px solid var(--counter-rim, transparent);
+  outline-offset: -1px;
+}
+
 .tab-btn.active {
-  background: #90caf9;
-  border-color: #64b5f6;
-  color: #fff;
+  position: relative;
+  transform: translateY(-2px);
+  border-bottom-color: transparent;
+  border-radius: 15px 15px 0 0;
+  box-shadow: 0 -1px 3px rgba(0, 0, 0, 0.14);
+}
+
+.tab-btn.active::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 5px;
+  background-color: inherit;
+  box-shadow: -1px 0 #bbb, 1px 0 #bbb;
+  pointer-events: none;
 }
 
 /* 本文 / グラフ表示エリア */
 .graph-modal-body {
-  padding: 12px;
+  padding: 0 12px 12px;
   overflow-y: auto;
   flex: 1;
   -webkit-overflow-scrolling: touch;
 }
 
+/* スクロールバーの有無にかかわらず、グラフの両端をタブに揃える */
+@supports (width: 1cqw) {
+  .graph-modal-content { container-type: inline-size; }
+  .graph-modal-body {
+    padding-right: 0;
+    scrollbar-width: thin;
+  }
+  .graph-modal-body::-webkit-scrollbar { width: 8px; }
+  .graph-modal-body .graph-placeholder {
+    box-sizing: border-box;
+    width: calc(100cqw - 24px);
+    max-width: 100%;
+  }
+}
+
 /* プレースホルダーはスクロール禁止 */
 .graph-placeholder {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 40px minmax(0, max-content) max-content;
+  justify-content: start;
+  align-items: center;
+  row-gap: 4px;
   padding: 4px;
   border: 2px dashed #bbb;
   border-radius: 8px;
@@ -1949,11 +2021,24 @@ font-family: 'Alfa Slab One', cursive;
   overflow: visible;
 }
 
+/* レポート未選択時も時間ラベルと行の高さを残し、釣果だけ隠す */
+.graph-placeholder.awaiting-record .bar-area,
+.graph-placeholder.awaiting-record .hour-total {
+  visibility: hidden;
+}
+
 /* 1時間ごとの行 */
 .hour-row {
-  display: flex;
-  align-items: center;
-  margin-bottom: 4px;
+  display: contents;
+}
+
+.hour-total {
+  margin-left: 8px;
+  white-space: nowrap;
+  text-align: right;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: #555;
 }
 
 /* 時間ラベル */
@@ -1966,6 +2051,27 @@ font-family: 'Alfa Slab One', cursive;
 }
 
 /* 棒グラフエリア */
+.bar-area.peak-hour {
+  position: relative;
+  justify-self: start;
+  overflow: hidden;
+}
+
+.bar-area.peak-hour.shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 32%, rgba(255,255,255,.8) 50%, transparent 68%);
+  animation: peak-hour-shine 0.8s ease-in-out;
+  opacity: 0;
+}
+
+@keyframes peak-hour-shine {
+  from { transform: translateX(-100%); opacity: 1; }
+  to { transform: translateX(100%); opacity: 1; }
+}
+
 .bar-area {
   display: flex;
   align-items: center;
@@ -2002,11 +2108,9 @@ font-family: 'Alfa Slab One', cursive;
   background-color: #FFCC80;
 }
 
-.ones-label {
-  margin-left: 6px;
-  font-size: 12px;
-  color: #555;
-  align-self: center;
+.fish-block.ones-label {
+  background-color: #B9EBC9;
+  color: #205237;
 }
 
 /* ===== 削除確認モーダルを最前面に ===== */
@@ -2048,19 +2152,114 @@ font-family: 'Alfa Slab One', cursive;
 /* ===== 保存リスト（セレクトボックス） ===== */
 .saved-records {
   text-align: center;
-  margin: 8px 0 4px 0;
+  margin: 0 12px;
 }
 
-#savedRecordSelect {
-  width: 70%;           /* 横幅70%で中央寄せ */
-  max-width: 360px;     /* PCでも大きくなりすぎない */
-  padding: 6px 10px;
+.saved-record-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.saved-record-filters select, #resetRecordFilters {
+  height: var(--report-row-height);
+  box-sizing: border-box;
+  font-size: 13px;
+}
+
+#resetRecordFilters {
+  margin: 0;
+  padding: 0;
+  border: 1px solid #7ca69e;
+  border-radius: 8px;
+  background: #e3f3ef;
+  color: #215a50;
+  cursor: pointer;
+}
+
+#resetRecordFilters:disabled {
+  background: #f4f6f6;
+  border-color: #dae5e3;
+  color: #687876;
+  cursor: default;
+}
+
+.saved-records select {
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 2px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+}
+
+#recordPicker {
+  position: relative;
+  width: 100%;
+  margin: 0 auto;
+  text-align: left;
+  color: #163d39;
+}
+
+#recordPicker summary {
+  height: var(--report-row-height);
+  box-sizing: border-box;
+  line-height: calc(var(--report-row-height) - 2px);
+  padding: 0 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   border-radius: 8px;
   font-size: 14px;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.14);
   border: 1px solid #ccc;
   background: #fff;
   cursor: pointer;
+}
+
+#recordOptions {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 5;
+  background: #fff;
+  max-height: calc(5 * var(--report-row-height));
+  max-height: clamp(var(--report-row-height), 90dvh - 220px, 5 * var(--report-row-height));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-color: #527d77 #edf3f2;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px #dae5e3, 0 6px 16px rgba(0,0,0,.18);
+}
+
+#recordOptions button {
+  height: var(--report-row-height);
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 10px;
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 14px;
+  background: transparent;
+  color: inherit;
+  border-radius: 0;
+  border-bottom: 1px solid #e2ebe9;
+  cursor: pointer;
+}
+
+#recordOptions button[aria-current="true"] {
+  background: #e3f3ef;
+  font-weight: bold;
+}
+
+#recordOptions button:focus-visible {
+  outline: 2px solid #315f5a;
+  outline-offset: -2px;
 }
 
 /* ============================== グラフモーダル ============================== */
@@ -2100,6 +2299,40 @@ font-family: 'Alfa Slab One', cursive;
 
 .modal-box {
   box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+}
+
+/* ダブルカウンターの確認・通知。共通の情報モーダルはこの画面だけ調整する */
+:is(#resetSoloModal, #confirmSaveModal, #confirmDeleteModal, #officialSiteConfirmModal) .modal-box,
+:is(#acConfirmModal, #doubleCounterBackModal) .ac-solo-modal-content,
+#nicknameModal > div,
+body:has(#soloCounterScreen.active) #infoModal .modal-box {
+  box-sizing: border-box;
+  width: min(304px, 100% - 32px);
+  max-width: 304px;
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+body:has(#soloCounterScreen.active) #infoModal .modal-box {
+  width: fit-content;
+  min-width: min(232px, 100% - 32px);
+  max-width: min(304px, 100% - 32px);
+}
+
+:is(#resetSoloModal, #confirmSaveModal, #confirmDeleteModal, #acConfirmModal, #doubleCounterBackModal, #nicknameModal, #officialSiteConfirmModal) button,
+body:has(#soloCounterScreen.active) #infoModal button {
+  min-height: 44px;
+  margin-block: 4px;
+  padding-inline: 6px;
+}
+
+body:has(#soloCounterScreen.active) #infoModal button,
+#closeNicknameModal {
+  max-width: 180px;
+  margin-inline: auto;
 }
 
 /* 保存確認（青） */
@@ -2371,7 +2604,7 @@ font-family: 'Alfa Slab One', cursive;
 #biteSub.fishing span {
   --stagger: 0s;
   animation: biteLift .85s linear calc(1s + var(--bite-lift-delay, 0s) + var(--stagger)) forwards,
-             biteReturn .72s ease-in calc(4.38s + var(--bite-delay, 0s) + var(--stagger)) forwards;
+             biteReturn .72s ease-in calc(5.58s + var(--bite-delay, 0s) + var(--stagger)) forwards;
 }
 
 #biteTitle.fishing span + span,
@@ -4337,6 +4570,30 @@ iframe {
     background: #fff;
 }
 
+#revivalPager:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+}
+
+#revivalPager button, #revivalCancelRead {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    margin: 0;
+    border: 1px solid #aac5c3;
+    border-radius: 8px;
+    padding: 8px 4px;
+    background: #fff;
+    color: #164641;
+}
+
+#revivalPager button { font-size: 14px; }
+#revivalPager button:disabled { opacity: .4; }
+#revivalCancelRead { margin-top: 8px; }
+
 #revivalBackupDate {
     font-size: 12px;
     color: #666;
@@ -4911,7 +5168,8 @@ iframe {
             データをQRコードで保存できます。<br><br>
 
             保存したQRコード画像を読み込むことで、
-            別の端末へデータを引き継ぐことができます。
+            別の端末へデータを引き継ぐことができます。<br>
+            釣果は保存済みレポートが対象です。分割された場合は同じIDの画像をすべて保存してください。
         </div>
 
 
@@ -4920,7 +5178,7 @@ iframe {
         <button
             type="button"
             class="smash-revival-action smash-revival-backup"
-            onclick="createRevivalBackup()"
+            id="revivalCreate" onclick="createRevivalBackup()"
         >
             QRコードを作成
         </button>
@@ -4934,14 +5192,19 @@ iframe {
                 <strong>バックアップ用QRコード</strong>
             </div>
 
-            <canvas id="revivalQrCanvas"></canvas>
+            <img id="revivalQrCanvas" alt="DoubleBite!! データ引継ぎ用QRコード">
 
-            <div id="revivalBackupDate"></div>
+            <div id="revivalPager" hidden>
+                <button type="button" id="revivalPrev">前へ</button>
+                <strong id="revivalPage" aria-live="polite"></strong>
+                <button type="button" id="revivalNext">次へ</button>
+            </div>
+            <div id="revivalBackupDate" aria-live="polite"></div>
 
             <button
                 type="button"
                 class="smash-revival-action smash-revival-save"
-                onclick="saveRevivalQr()"
+                id="revivalSave" onclick="saveRevivalQr()"
             >
                 QRコード画像を保存
             </button>
@@ -4954,9 +5217,9 @@ iframe {
         <button
             type="button"
             class="smash-revival-action smash-revival-restore"
-            onclick="openRevivalRestore()"
+            id="revivalRead" onclick="openRevivalRestore()"
         >
-            QRコードからデータを復元
+            QR画像を読み込む（複数可）
         </button>
 
 
@@ -4964,7 +5227,7 @@ iframe {
 
         <input
             type="file"
-            id="revivalQrFile"
+            id="revivalQrFile" multiple
             accept="image/*"
             onchange="readRevivalQrFile(event)"
         >
@@ -4974,7 +5237,8 @@ iframe {
 
         <div id="revivalRestoreResult">
 
-            <p id="revivalRestoreMessage"></p>
+            <p id="revivalRestoreMessage" role="status"></p>
+            <button type="button" id="revivalCancelRead">読み込みを取り消す</button>
 
         </div>
 
@@ -5182,6 +5446,7 @@ iframe {
 
       <div class="header-center">
         時間別 -- 釣果カウント --
+        <span id="recordCount" aria-live="polite"></span>
       </div>
 
       <div class="header-right">
@@ -5193,16 +5458,25 @@ iframe {
 
     <!-- 保存リスト（ヘッダー下、中央寄せ） -->
     <div class="saved-records">
-      <select id="savedRecordSelect">
+      <div class="saved-record-filters">
+        <select id="recordYear" aria-label="保存年"><option value="">すべての年</option></select>
+        <select id="recordMonth" aria-label="保存月"><option value="">すべての月</option></select>
+        <button type="button" id="resetRecordFilters" aria-label="選択解除（保存年・保存月・釣果レポート）" disabled>選択解除</button>
+      </div>
+      <details id="recordPicker">
+        <summary id="recordSummary">現在の釣果</summary>
+        <div id="recordOptions" role="group" aria-label="釣果の呼び出し"></div>
+      </details>
+      <select id="savedRecordSelect" aria-label="釣果の呼び出し" hidden>
         <option value="current">現在の釣果（リアルタイム）</option>
       </select>
     </div>
 
     <!-- タブボタン -->
     <div class="graph-tab-buttons">
-      <button class="tab-btn" data-target="left">左</button>
-      <button class="tab-btn active" data-target="total">合計</button>
-      <button class="tab-btn" data-target="right">右</button>
+      <button class="tab-btn" data-target="left"><span class="report-counter" hidden></span>左</button>
+      <button class="tab-btn active" data-target="total">合<span class="report-counter" hidden></span>計</button>
+      <button class="tab-btn" data-target="right">右<span class="report-counter" hidden></span></button>
     </div>
 
     <!-- 本文 / グラフ表示エリア -->
@@ -5229,7 +5503,7 @@ iframe {
 <!-- 保存確認モーダル -->
 <div id="confirmSaveModal" class="modal">
   <div class="modal-box">
-    <p id="confirmSaveMessage">釣果を保存しますか？</p>
+    <p id="confirmSaveMessage">現在の釣果を保存しますか？<br>（合計 <span id="confirmSaveTotal"></span>匹）</p>
     <div class="modal-buttons">
       <button id="confirmSaveCancel" class="btn-cancel">キャンセル</button>
       <button id="confirmSaveOk" class="btn-ok">保存</button>
@@ -6606,14 +6880,14 @@ setTimeout(() => {
   S.style.animation = 'floatUp 1.4s ease forwards';
 }, 9100); // Bite!! の後 1s程度で表示
 
-// ⑧ 十分見せてから白フェード
+// ⑧ 日本語の2つ目の「!」が上がり切ったら白フェード
 setTimeout(() => {
 
   stage.style.transition = 'background 2.4s ease, color 2.4s ease';
   stage.style.background = '#ffffff';
   stage.style.color = '#000000';
 
-}, 10800);
+}, 12000);
 
 // ---------------------------------
 // まばたき
@@ -6646,7 +6920,7 @@ setTimeout(() => {
   L.style.transform = "translateX(10px)";
   R.style.transform = "translateX(-10px)";
 
-},12600);
+},13800);
 
 // ---------------------------------
 // 日本語の最後の「!」が戻ったら瞬き
@@ -6655,7 +6929,7 @@ setTimeout(() => {
 
   blinkEyes();
 
-}, 14550);
+}, 15750);
 
 
 // ---------------------------------
@@ -6665,7 +6939,7 @@ setTimeout(() => {
 
   blinkEyes();
 
-}, 14770);
+}, 15970);
 
 }, 5500);
 
@@ -6707,7 +6981,7 @@ setTimeout(() => {
   );
 
 
-}, 21390);
+}, 22590);
 
 }
 // ----------------------------------- タイトル演出関数 -----------------------------------
@@ -7291,7 +7565,7 @@ window.addEventListener("DOMContentLoaded", setRandomTitles);
 
 // true  = 一定時間以内なら起動演出をスキップ
 // false = 毎回起動演出を表示
-const ENABLE_TITLE_SKIP = true;
+const ENABLE_TITLE_SKIP = false;
 
 // 起動演出をスキップする時間（分）
 const TITLE_SKIP_MINUTES = 5;
@@ -7356,10 +7630,13 @@ const soloLeftCountElem  = document.getElementById("soloLeftCount");
 const soloRightCountElem = document.getElementById("soloRightCount");
 
 soloLeftCountElem.onclick = () => {
+  const now = new Date();
+  checkSoloDay(now);
   soloLeftCounter.count++;
   soloLeftCountElem.textContent = soloLeftCounter.count;
   updateSoloTotal();
-  addSoloHourlyCount("left");
+  addSoloHourlyCount("left", 1, now);
+  warnBeforeSoloReset(now);
 
   createRipple(soloLeftCountElem, 'ripple-btn');
   createRipple(centralCount, 'ripple-center');
@@ -7379,10 +7656,13 @@ partnerMind.observe(
 };
 
 soloRightCountElem.onclick = () => {
+  const now = new Date();
+  checkSoloDay(now);
   soloRightCounter.count++;
   soloRightCountElem.textContent = soloRightCounter.count;
   updateSoloTotal();
-  addSoloHourlyCount("right");
+  addSoloHourlyCount("right", 1, now);
+  warnBeforeSoloReset(now);
 
   createRipple(soloRightCountElem, 'ripple-btn');
   createRipple(centralCount, 'ripple-center');
@@ -7413,24 +7693,28 @@ const soloRightDecrease = document.getElementById("soloRightDecrease");
 
 // 左▼ボタンクリック
 soloLeftDecrease.onclick = () => {
+  const now = new Date();
+  checkSoloDay(now);
   if(soloLeftCounter.count === 0) return;
 
   soloLeftCounter.count--;
   soloLeftCountElem.textContent = soloLeftCounter.count;
   updateSoloTotal();
 
-  subtractSoloHourlyCount("left");  // ★ 追加
+  subtractSoloHourlyCount("left", 1, now);  // ★ 追加
 };
 
 // 右▼ボタンクリック
 soloRightDecrease.onclick = () => {
+  const now = new Date();
+  checkSoloDay(now);
   if(soloRightCounter.count === 0) return;
 
   soloRightCounter.count--;
   soloRightCountElem.textContent = soloRightCounter.count;
   updateSoloTotal();
 
-  subtractSoloHourlyCount("right"); // ★ 追加
+  subtractSoloHourlyCount("right", 1, now); // ★ 追加
 };
 
 // ------------------------------ カウント左右減算・クリア関数 ------------------------------
@@ -7461,6 +7745,7 @@ function showResetSoloModal(side){
 
 // CリセットのOKボタン
 function confirmResetSolo() {
+  checkSoloDay();
 
   // LEFT
   if (soloResetTarget === "left") {
@@ -7592,11 +7877,64 @@ tabButtons.forEach(btn => {
 });
 
 // ------------------- グラフ描画 -------------------
+function updateReportCounters(record = null) {
+  const totalTab = graphModal.querySelector('.tab-btn[data-target="total"]');
+  const background = getComputedStyle(soloWrapper).backgroundColor;
+  totalTab.style.backgroundColor = background;
+  const [r, g, b] = background.match(/\d+/g).map(channel => {
+    const value = Number(channel) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  totalTab.style.color = luminance > 0.179 ? "#000" : "#fff";
+  const rim = luminance <= 0.179 ? "#fff" : luminance < 0.4 ? "#ffffff80" : "transparent";
+  totalTab.style.setProperty("--counter-rim", rim);
+
+  const sources = { left: "soloLeftCount", total: "soloCount", right: "soloRightCount" };
+  for (const button of tabButtons) {
+    const key = button.dataset.target;
+    const counter = button.querySelector(".report-counter");
+    counter.hidden = recordSelect.selectedIndex === -1;
+    if (counter.hidden) {
+      button.removeAttribute("aria-label");
+      continue;
+    }
+    const source = document.getElementById(sources[key]);
+    const value = String(record?.[key] ?? (record
+      ? soloHourlyHistory[key].reduce((sum, count) => sum + count, 0)
+      : source.textContent.trim()));
+    counter.textContent = value;
+    const sourceStyle = getComputedStyle(source);
+    counter.style.backgroundColor = sourceStyle.backgroundColor;
+    counter.style.fontFamily = sourceStyle.fontFamily;
+    counter.style.fontSize = Math.min(16, 40 / value.length) + "px";
+    const label = { left: "左", total: "合計", right: "右" }[key];
+    button.setAttribute("aria-label", label + " " + value + "匹");
+  }
+}
+
+const peakHourObserver = "IntersectionObserver" in window
+  ? new IntersectionObserver((entries, observer) => {
+      for (const entry of entries) {
+        if (entry.intersectionRatio < 0.5) continue;
+        observer.unobserve(entry.target);
+        entry.target.classList.add("shine");
+      }
+    }, { root: graphModal.querySelector(".graph-modal-body"), threshold: 0.5 })
+  : null;
+
 function updateGraphDisplay() {
+  peakHourObserver?.disconnect();
   const placeholder = document.querySelector(".graph-placeholder");
+  const awaitingRecord = document.getElementById("savedRecordSelect").selectedIndex === -1;
+  placeholder.classList.toggle("awaiting-record", awaitingRecord);
+  if (awaitingRecord) return;
   placeholder.innerHTML = "";
 
   const data = soloHourlyHistory[currentTab];
+  const peak = peakHourObserver && !graphModal.classList.contains("hidden") &&
+    window.matchMedia("(prefers-reduced-motion: no-preference)").matches
+    ? Math.max(...data) : 0;
 
   data.forEach((count, hour) => {
     const row = document.createElement("div");
@@ -7611,16 +7949,124 @@ function updateGraphDisplay() {
     row.appendChild(hourLabel);
     row.appendChild(barArea);
 
+    const hourTotal = document.createElement("span");
+    hourTotal.className = "hour-total";
+    hourTotal.textContent = count > 0 ? `${count}匹` : "";
+    row.appendChild(hourTotal);
+
     placeholder.appendChild(row);
+    if (peak > 0 && count === peak) {
+      barArea.classList.add("peak-hour");
+      peakHourObserver.observe(barArea);
+    }
   });
 }
 
 // ------------------- 保存 -------------------
+function getSoloLocalDate(now) {
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+// Migrate only legacy UTC dates backed by a complete ISO timestamp.
+function migrateSoloRecordDates() {
+  try {
+    const records = getSoloRecords();
+    if (!Array.isArray(records)) return;
+    let changed = false;
+    for (const record of records) {
+      if (typeof record?.id !== "string" || record.date !== record.id.slice(0, 10)) continue;
+      const savedAt = new Date(record.id);
+      if (!Number.isFinite(savedAt.getTime()) || savedAt.toISOString() !== record.id) continue;
+      const localDate = getSoloLocalDate(savedAt);
+      if (record.date === localDate) continue;
+      record.date = localDate;
+      changed = true;
+    }
+    if (changed) localStorage.setItem("soloRecords", JSON.stringify(records));
+  } catch (error) {
+    console.warn("Could not migrate solo record dates", error);
+  }
+}
+
+migrateSoloRecordDates();
+
+// 釣果レポートは手動保存のみ。日付変更時は当日の作業用カウントだけを初期化する。
+let soloHistoryDate = getSoloLocalDate(new Date());
+let soloDayTimer;
+let soloWarningDate = localStorage.getItem("soloDayWarningDate");
+const soloWarningText = "まもなく日付が変わります。\n午前0時に現在の釣果がリセットされます。\n必要な釣果は今のうちに保存してください。";
+
+function checkSoloDay(now = new Date()) {
+  const today = getSoloLocalDate(now);
+  if (soloHistoryDate === today) return false;
+
+  // 日付の異なる作業履歴は復元対象外。保存済みレポートには触れない。
+  soloHistoryDate = today;
+  for (const key of ["left", "right", "total"]) {
+    liveHourlyHistory[key].fill(0);
+  }
+  soloLeftCounter.count = soloRightCounter.count = 0;
+  soloLeftCountElem.textContent = soloRightCountElem.textContent = "0";
+  updateSoloTotal();
+
+  // 過去のレポートや絞り込み条件は維持する。
+  if (recordSelect.value === "current") {
+    renderSavedRecordList();
+  } else if (recordSelect.options[0]?.value === "current") {
+    recordSelect.options[0].textContent = "現在の釣果（合計 0）";
+    recordOptions.firstElementChild.textContent = recordSelect.options[0].textContent;
+  }
+  closeSaveConfirm();
+  if (infoText?.textContent === soloWarningText.replace(/\n/g, "")) closeInfo();
+  return true;
+}
+
+function warnBeforeSoloReset(now) {
+  if (now.getHours() !== 23 || now.getMinutes() < 30 ||
+      !canAllClearSolo() || soloWarningDate === soloHistoryDate ||
+      document.hidden || !document.querySelector("#soloCounterScreen.active")) return;
+
+  // 確認ダイアログやプレイを遮らない。閉じた後に再判定する。
+  if (document.querySelector(".modal.active, .ac-solo-modal.active") ||
+      document.getElementById("sasoiGame")?.getClientRects().length) {
+    clearTimeout(soloDayTimer);
+    soloDayTimer = setTimeout(scheduleSoloDayCheck, Math.min(30000,
+      new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now));
+    return;
+  }
+  showInfo(soloWarningText);
+  soloWarningDate = soloHistoryDate;
+  try {
+    localStorage.setItem("soloDayWarningDate", soloWarningDate);
+  } catch (error) {
+    console.warn("日付変更の通知日を記録できませんでした", error);
+  }
+}
+
+function scheduleSoloDayCheck() {
+  clearTimeout(soloDayTimer);
+  const now = new Date();
+  checkSoloDay(now);
+  const next = new Date(now);
+  next.setHours(23, 30, 0, 0);
+  if (next <= now) next.setHours(24, 0, 0, 0);
+  soloDayTimer = setTimeout(scheduleSoloDayCheck, next - now);
+  warnBeforeSoloReset(now);
+}
+
+window.addEventListener("pageshow", scheduleSoloDayCheck);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) scheduleSoloDayCheck();
+});
+
 function saveLiveHourlyHistory() {
-  const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+  const today = soloHistoryDate;
 
   const data = {
     date: today,
+    dateBasis: "local",
     history: liveHourlyHistory
   };
 
@@ -7630,7 +8076,22 @@ function saveLiveHourlyHistory() {
 function loadLiveHourlyHistory() {
   const saved = JSON.parse(localStorage.getItem("liveHourlyHistory") || "null");
 
-  const today = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const today = getSoloLocalDate(now);
+
+  soloHistoryDate = today;
+
+  // Preserve the old day's active session once, then use local dates only.
+  if (saved?.history && !saved.dateBasis &&
+      (saved.date === today || saved.date === now.toISOString().slice(0, 10))) {
+    saved.date = today;
+    saved.dateBasis = "local";
+    try {
+      localStorage.setItem("liveHourlyHistory", JSON.stringify(saved));
+    } catch (error) {
+      console.warn("Could not migrate live hourly history", error);
+    }
+  }
 
   if (saved && saved.date === today) {
     liveHourlyHistory = saved.history;
@@ -7650,8 +8111,8 @@ function loadLiveHourlyHistory() {
 }
 
 // ------------------- カウント加算・減算で保存 -------------------
-function addSoloHourlyCount(type, count = 1) {
-  const hour = new Date().getHours();
+function addSoloHourlyCount(type, count = 1, now = new Date()) {
+  const hour = now.getHours();
 
   soloHourlyHistory[type][hour] += count;
   soloHourlyHistory.total[hour] += count;
@@ -7699,7 +8160,7 @@ function createHourBar(count) {
   // ---- 10未満（数字表示） ----
   if (ones > 0) {
     const onesLabel = document.createElement("div");
-    onesLabel.className = "ones-label";
+    onesLabel.className = "fish-block ones-label";
     onesLabel.textContent = ones;
     barArea.appendChild(onesLabel);
   }
@@ -7708,9 +8169,9 @@ function createHourBar(count) {
 }
 
 // ==================== 時間別カウント減算対応 ====================
-function subtractSoloHourlyCount(type, count = 1) {
+function subtractSoloHourlyCount(type, count = 1, now = new Date()) {
   let remaining = count;
-  const currentHour = new Date().getHours();
+  const currentHour = now.getHours();
 
   for (let hour = currentHour; hour >= 0 && remaining > 0; hour--) {
     const decrement = Math.min(remaining, liveHourlyHistory[type][hour]);
@@ -7744,11 +8205,14 @@ function adjustHourlyTotal(type, newValue) {
 
 
 // ==================== 釣果保存（★グローバルに置く） ====================
+const SOLO_RECORD_LIMIT = 200;
+
 function saveSoloResult() {
   const now = new Date();
+  if (checkSoloDay(now)) return;
   const record = {
     id: now.toISOString(),
-    date: new Date().toISOString().slice(0,10), // ← ISO推奨
+    date: getSoloLocalDate(now),
     time: now.toLocaleTimeString(),
     total: Number(document.getElementById("soloCount").textContent),
     left: Number(document.getElementById("soloLeftCount").textContent),
@@ -7758,13 +8222,19 @@ function saveSoloResult() {
 
   const saved = JSON.parse(localStorage.getItem("soloRecords") || "[]");
 
-  // ★ 追加
-  saved.push(record);
-  if (saved.length > 200) {
-    saved.shift(); // 古いデータを削除
+  if (saved.length >= SOLO_RECORD_LIMIT) {
+    showInfo("保存上限の200件に達しました。\n新しい釣果は保存されていません。\n不要なレポートを選んで削除してください。", "danger");
+    return;
   }
 
-  localStorage.setItem("soloRecords", JSON.stringify(saved));
+  saved.push(record);
+  try {
+    localStorage.setItem("soloRecords", JSON.stringify(saved));
+  } catch (error) {
+    showInfo("釣果を保存できませんでした。\n端末の空き容量やブラウザの設定をご確認ください。", "danger");
+    return;
+  }
+  window.partnerMind?.loadPastTrips();
 
   renderSavedRecordList();
   currentRecordId = null;
@@ -7839,9 +8309,16 @@ function closeDeleteConfirm() {
 
   if (deleteBtn) {
     deleteBtn.addEventListener("click", () => {
+      const target = getSoloRecords().find(r => r.id === currentRecordId);
+      if (!target) {
+        showInfo("削除する釣果をリストから選択してください", "danger");
+        return;
+      }
       openDeleteConfirm(
-      "この釣果を削除しますか？",
-      deleteSelectedSoloRecord
+      `${target.date} ${target.time}（合計 ${target.total}匹）の釣果を削除しますか？`,
+      () => {
+        if (currentRecordId === target.id) deleteSelectedSoloRecord();
+      }
       );
     });
   }
@@ -7858,20 +8335,10 @@ function deleteSelectedSoloRecord() {
   let records = getSoloRecords();
   records = records.filter(r => r.id !== currentRecordId);
   localStorage.setItem("soloRecords", JSON.stringify(records));
+  window.partnerMind?.loadPastTrips();
 
-  // ★ 選択解除
-  currentRecordId = null;
-
-  // ★ 今の釣果に戻す
-  soloHourlyHistory.left  = [...liveHourlyHistory.left];
-  soloHourlyHistory.right = [...liveHourlyHistory.right];
-  soloHourlyHistory.total = [...liveHourlyHistory.total];
-
-  // ★ セレクト更新
+  // リスト再表示時の選択変更で、現在の釣果とグラフに戻す
   renderSavedRecordList();
-
-  // ★ グラフ再描画
-  updateGraphDisplay();
 
   showInfo("選択した釣果を削除しました", "danger");
 }
@@ -7883,47 +8350,129 @@ function getSoloRecords() {
 
 // ==================== 保存一覧をセレクトに反映 ====================
 
-function renderSavedRecordList() {
+const recordYear = document.getElementById("recordYear");
+const recordMonth = document.getElementById("recordMonth");
+const recordPicker = document.getElementById("recordPicker");
+const recordSummary = document.getElementById("recordSummary");
+const recordOptions = document.getElementById("recordOptions");
+const recordSelect = document.getElementById("savedRecordSelect");
+
+recordPicker.addEventListener("toggle", () => {
+  if (!recordPicker.open) return;
+  if (!recordOptions.childElementCount) {
+    recordPicker.open = false;
+    return;
+  }
+  const selected = recordOptions.children[recordSelect.selectedIndex];
+  recordOptions.scrollTop = selected ? selected.offsetTop - recordOptions.firstElementChild.offsetTop : 0;
+});
+
+recordOptions.addEventListener("click", event => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  recordSelect.value = button.value;
+  recordSelect.dispatchEvent(new Event("change"));
+  recordSummary.focus({preventScroll:true});
+});
+
+recordPicker.addEventListener("keydown", event => {
+  if (event.key === "Escape" && recordPicker.open) {
+    recordPicker.open = false;
+    recordSummary.focus({preventScroll:true});
+  }
+});
+for (let month = 1; month <= 12; month++) {
+  recordMonth.add(new Option(month + "月", String(month).padStart(2, "0")));
+}
+for (const filter of [recordYear, recordMonth]) {
+  filter.addEventListener("change", () => renderSavedRecordList(true));
+}
+const resetRecordFilters = document.getElementById("resetRecordFilters");
+resetRecordFilters.addEventListener("click", () => renderSavedRecordList());
+
+function renderSavedRecordList(keepFilter = false) {
   const select = document.getElementById("savedRecordSelect");
   const records = getSoloRecords();
+  const year = keepFilter ? recordYear.value : "";
+  recordYear.length = 1;
+  const years = [...new Set(records.map(r => String(r.date || "").slice(0, 4))
+    .filter(y => /^\d{4}$/.test(y)))].sort().reverse();
+  years.forEach(y => recordYear.add(new Option(y + "年", y)));
+  recordYear.value = years.includes(year) ? year : "";
+  if (!keepFilter) recordMonth.value = "";
+
+  // 表示順だけを変え、保存データと引継ぎ時の順序は維持する。
+  const filtered = records.filter(r =>
+    (!recordYear.value || String(r.date).slice(0, 4) === recordYear.value) &&
+    (!recordMonth.value || String(r.date).slice(5, 7) === recordMonth.value)
+  ).reverse();
+  document.getElementById("recordCount").textContent =
+    `保存 ${records.length}/${SOLO_RECORD_LIMIT}件`;
 
   select.innerHTML = "";
 
-  // ★ まず現在の釣果を追加
-  const currentOpt = document.createElement("option");
-  currentOpt.value = "current";
-  currentOpt.textContent = `現在の釣果（合計 ${document.getElementById("soloCount").textContent}）`;
-  select.appendChild(currentOpt);
+  const filtering = Boolean(recordYear.value || recordMonth.value);
+  if (!filtering) {
+    const currentOpt = document.createElement("option");
+    currentOpt.value = "current";
+    currentOpt.textContent = `現在の釣果（合計 ${document.getElementById("soloCount").textContent}）`;
+    select.appendChild(currentOpt);
+  }
 
   // 保存済みデータを追加
-  records.forEach(r => {
+  filtered.forEach(r => {
     const opt = document.createElement("option");
     opt.value = r.id;
     opt.textContent = `${r.date} ${r.time}（合計 ${r.total}）`;
     select.appendChild(opt);
   });
 
-  // ★ 現在データを選択状態にする
-  select.value = "current";
+  // 絞り込み中は保存済みレポートを選ぶまで未選択にする
+  recordOptions.replaceChildren();
+  for (const option of select.options) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.value = option.value;
+    button.textContent = option.textContent;
+    recordOptions.appendChild(button);
+  }
+  select.selectedIndex = filtering ? -1 : 0;
+  select.dispatchEvent(new Event("change"));
 }
 
 // ==================== 保存一覧をセレクト＿グラフモーダルを開いた時に呼ぶ ====================
 graphBtn.addEventListener("click", () => {
+  checkSoloDay();
   graphModal.classList.remove("hidden");
   renderSavedRecordList();
-  updateGraphDisplay();
 });
 
 // ==================== 選択した釣果でグラフを更新 ====================
 document.getElementById("savedRecordSelect")
   .addEventListener("change", e => {
     const id = e.target.value;
+    resetRecordFilters.disabled = !recordYear.value && !recordMonth.value && id === "current";
+    recordPicker.open = false;
+    recordOptions.querySelector('[aria-current]')?.removeAttribute("aria-current");
+    if (recordSelect.selectedIndex === -1) {
+      updateReportCounters();
+      currentRecordId = null;
+      recordSummary.textContent = recordSelect.length
+        ? "レポートを選択してください"
+        : "該当するレポートはありません";
+      updateGraphDisplay();
+      return;
+    }
+    recordSummary.textContent = recordSelect.selectedOptions[0].textContent;
+    recordOptions.children[recordSelect.selectedIndex].setAttribute("aria-current", "true");
 
     if (id === "current") {
+      currentRecordId = null;
       // 現在の釣果に戻す
       soloHourlyHistory.left  = [...liveHourlyHistory.left];
       soloHourlyHistory.right = [...liveHourlyHistory.right];
       soloHourlyHistory.total = [...liveHourlyHistory.total];
+      updateReportCounters();
     } else {
       const record = getSoloRecords().find(r => r.id === id);
       if (!record) return;
@@ -7932,13 +8481,16 @@ document.getElementById("savedRecordSelect")
       soloHourlyHistory.left  = [...record.hourly.left];
       soloHourlyHistory.right = [...record.hourly.right];
       soloHourlyHistory.total = [...record.hourly.total];
+      updateReportCounters(record);
     }
 
     updateGraphDisplay();
 });
 
 function openSaveConfirm() {
+  if (checkSoloDay()) return;
   if (!confirmSaveModal) return;
+  document.getElementById("confirmSaveTotal").textContent = Number(document.getElementById("soloCount").textContent);
   confirmSaveModal.classList.add("active");
 }
 
@@ -9284,6 +9836,7 @@ acConfirmCancel.onclick = () => {
     closeAcConfirmModal();
 
     showScreen("soloCounterScreen");
+    scheduleSoloDayCheck();
 
     startPartnerMindThinking();
 
@@ -9412,6 +9965,7 @@ if(window.partnerMind){
 
 
     partnerMind.totalCount = 0;
+    partnerMind.personalityMemory.recordAnnounced = false;
 
 
 // 初回開始メッセージ状態リセット

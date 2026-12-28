@@ -719,6 +719,11 @@ this.immediateThink();
 immediateThink(){
 
     const now = Date.now();
+    const afterWait = this.afterLongSilence;
+    this.afterLongSilence = false;
+    if(afterWait) this.tripMemory.lastStreakCount = null;
+    const firstCatch = this.totalCount === 1;
+    const record = this.checkRecordBreak();
 
 
     console.log(
@@ -731,7 +736,7 @@ immediateThink(){
     // =========================
 
     if(
-        now - this.lastMessageTime < 5000
+        !firstCatch && !record && !afterWait && now - this.lastMessageTime < 5000
     ){
 
         console.log(
@@ -757,11 +762,6 @@ immediateThink(){
     // 記録更新
     // =========================
 
-    const record =
-        this.checkRecordBreak();
-
-
-
     if(record){
 
         result = {
@@ -781,6 +781,25 @@ immediateThink(){
 
 
     // =========================
+    // 挨拶の直後でも、最初の一匹には反応する。
+    else if(firstCatch){
+        result = {
+            speak:true,
+            reason:afterWait ? "after_wait" : "emotion",
+            message:afterWait ? "待っていた一匹目、来ましたね！" :
+                this.randomChoice(["一匹目、来ましたね！", "まずは一匹！私も嬉しいです"])
+        };
+    }
+
+    // 待った後の一匹は、次の思考ループを待たずに反応する
+    else if(afterWait){
+        result = {
+            speak:true,
+            reason:"after_wait",
+            message:this.getWaitReply()
+        };
+    }
+
     // 爆釣反応
     // =========================
 
@@ -792,9 +811,14 @@ immediateThink(){
 
 
 
-        if(
-            situation.streak
-        ){
+        if(situation.streak && this.tripMemory.history.length >= 3){
+            // 連続釣果中は、最初の反応の後に少し間を置く。
+            const last = this.tripMemory.lastStreakCount;
+            if(last != null && this.totalCount - last < 5){
+                this.tripMemory.pendingSpeech = null;
+                return;
+            }
+            this.tripMemory.lastStreakCount = this.totalCount;
 
             result = {
 
@@ -809,6 +833,8 @@ immediateThink(){
 
             };
 
+        }else{
+            this.tripMemory.lastStreakCount = null;
         }
 
     }
@@ -816,8 +842,25 @@ immediateThink(){
 
 
     // =========================
-    // 発言なし
+    // 今の釣果を優先し、保留した言葉は次の釣果に持ち越さない
     // =========================
+
+    const pending = this.tripMemory.pendingSpeech;
+    this.tripMemory.pendingSpeech = null;
+
+    if(!result && pending){
+        result = pending;
+        if(pending.reason === "difference"){
+            const diff = this.getDifferenceFromLastTrip();
+            if(diff === null || Math.abs(diff) < 50) return;
+            result.message = `前回より${Math.abs(diff)}匹${diff > 0 ? "多い" : "少ない"}ですね。`;
+        }else if(
+            ["long_silence", "record_break", "streak"].includes(pending.reason) ||
+            /静か|待ちましょう|待つ時間|来てほしい|そろそろ/.test(pending.message)
+        ){
+            result = {speak:true, reason:"emotion", message:"おっ、来ましたね！"};
+        }
+    }
 
     if(!result){
 
@@ -868,9 +911,48 @@ immediateThink(){
 
 
 // =========================
-// 話したい気持ち
+// 待っていた時のひと言に続けて、一匹を喜ぶ
 // =========================
 
+getWaitReply(){
+    const replies = {
+        "次は二匹目ですね。のんびり待ちましょう": "二匹目、来ましたね！",
+        "さっきも、じっくり待った後に来ましたね": "今回も待った甲斐がありましたね！",
+        "さっきは立て続けに来ましたね": "また来ましたね！この一匹、嬉しいです",
+        "少し静かな時間ですね": "静かな時間のあとの一匹、嬉しいですね",
+        "今ごろ、エサを見に来ているかな": "おっ、エサを見つけてくれましたね！",
+        "穂先がちょんと動くの、楽しみですね": "来ましたね！私までドキッとしました",
+        "次の一匹をゆっくり待ちましょう": "一緒に待った甲斐がありましたね！"
+    };
+    const reply = replies[this.lastThought.message];
+    if(this.lastReason === "long_silence" && reply && !this.isRepeatedMessage(reply)){
+        return reply;
+    }
+    return this.getMessage("after_wait");
+}
+
+getWaitingMessage(){
+    const history = this.tripMemory.history || [];
+    // 同じ待ち時間の途中で、同じ出来事を何度も持ち出さない。
+    if(!this.afterLongSilence){
+        if(this.totalCount === 0){
+            return "最初の一匹、一緒に待ちましょう";
+        }
+        const last = history[history.length - 1];
+        let message;
+        if(last && last.interval >= 180 && history.length > 1){
+            message = "さっきも、じっくり待った後に来ましたね";
+        }else if(history.length >= 3 && this.analyze().streak){
+            message = "さっきは立て続けに来ましたね";
+        }else if(this.totalCount === 1){
+            message = "次は二匹目ですね。のんびり待ちましょう";
+        }
+        if(message && !this.isRepeatedMessage(message)) return message;
+    }
+    return this.getMessage("long_silence");
+}
+
+// 話したい気持ち
 getSpeakDesire(){
 
     let desire = 20;
@@ -2051,42 +2133,6 @@ if(today){
 
 
 // =========================
-// 久々に釣れた瞬間は反射的に話す
-// =========================
-
-if(this.afterLongSilence){
-
-    result = {
-
-        speak:true,
-
-        reason:"after_wait",
-
-        message:
-            this.applyPersonalityLevel(
-
-                this.applyCloseness(
-
-                    this.getMessage("after_wait")
-
-                )
-
-            )
-
-    };
-
-    this.afterLongSilence = false;
-
-    this.rememberSpeak(
-        result.message,
-        result.reason
-    );
-
-    return result;
-
-}
-
-// =========================
 // 自然な発言間隔制御
 // =========================
 
@@ -2377,16 +2423,8 @@ console.log(
 
             reason:selected.reason,
 
-            message:
-                this.applyPersonalityLevel(
-
-                    this.applyCloseness(
-
-                        selected.message
-
-                    )
-
-                )
+            // 口調は実際にカウントされた時点で一度だけ補正する
+            message:selected.message
 
         };
 
@@ -2446,22 +2484,6 @@ if(
         result.speak = false;
 
     }
-
-}
-
-// =========================
-// 発話した内容を記録
-// =========================
-
-if(
-    result.speak &&
-    result.message
-){
-
-    this.rememberSpeak(
-        result.message,
-        result.reason
-    );
 
 }
 
@@ -2595,7 +2617,15 @@ long_silence:[
 
     "次の一匹をゆっくり待ちましょう",
 
-    "まだこれから動くかもしれませんね"
+    "まだこれから動くかもしれませんね",
+
+    "小さなアタリも、一緒に見ていましょう",
+
+    "今ごろ、エサを見に来ているかな",
+
+    "穂先がちょんと動くの、楽しみですね",
+
+    "少し肩の力を抜いて、ひと息つきましょう"
 
 ],
 
@@ -2760,6 +2790,15 @@ memory:[
         return "";
     }
 
+    if(["long_silence", "after_wait", "streak"].includes(reason)){
+        const recent = this.speechMemory.history
+            .filter(item => item.reason === reason)
+            .slice(-4);
+        const choices = list.filter(text =>
+            !recent.some(item => item.message === text)
+        );
+        if(choices.length) return this.randomChoice(choices);
+    }
 
     return list[
         Math.floor(Math.random()*list.length)
@@ -3047,34 +3086,23 @@ if(
 
 
 
-const additions = [
-
-"私も楽しみにしています",
-
-"一緒に楽しめていますね",
-
-"この時間を見守っています"
-
-];
-
-
-        // 25%程度で追加
-        // 毎回付けない
+        // 親密な言い回しは、元の話題に合う文だけに使う。
+        const additions = {
+            "少し静かな時間ですね": "少し静かですね。一緒に待ちましょう",
+            "次の一匹をゆっくり待ちましょう": "次の一匹、一緒にのんびり待ちましょう",
+            "良いペースが続いていますね": "いいペースですね。私も楽しくなってきました",
+            "この一匹、嬉しいですね。": "この一匹、私も嬉しいです！",
+            "待った甲斐がありましたね。": "一緒に待った甲斐がありましたね！",
+            "新しい記録になりましたね": "新記録ですね！私も嬉しいです",
+            "今日はどんな一日になるか楽しみですね": "今日はどんな一日になるか、私も楽しみです",
+            "新しい思い出を作っていきましょう": "一緒にいい思い出を作りましょう"
+        };
 
         if(
+            Object.prototype.hasOwnProperty.call(additions, message) &&
             Math.random() < 0.35
         ){
-
-            message +=
-                " "
-                +
-                additions[
-                    Math.floor(
-                        Math.random()
-                        *
-                        additions.length
-                    )
-                ];
+            message = additions[message];
 
         }
 
@@ -3139,7 +3167,7 @@ if(
 
         !isMemoryMessage &&
 
-        !message.includes("今日は") &&
+        /^(連続で来ていますね|良い流れができていますね|良いペースが続いていますね|安定した釣り運びですね)$/.test(message) &&
 
         Math.random() < 0.3
 
@@ -3162,8 +3190,12 @@ case 1:
 // Lv2
 case 2:
 
+            if(this.getDisplayWidth(message + "。") > 44){
+                return message;
+            }
+
             return message.replace(
-                "ですね",
+                /ですね$/,
                 "ですね。"
             );
 
@@ -3172,12 +3204,12 @@ case 3:
 
 if(
     traits.warmth >= 60 &&
-    !message.includes("一緒に") &&
+    /^(良い流れができていますね|今日は良い展開ですね|この流れ、心地いいですね)$/.test(message) &&
     Math.random() < 0.35
 ){
 
     message +=
-        " 一緒に楽しんでいきましょう";
+        "。楽しみましょう";
 
 }
 
@@ -3188,36 +3220,9 @@ if(
 case 4:
 
 
-    const futureWords = [
-
-        "楽しみ",
-        "思い出",
-        "来ます",
-        "なる",
-        "なりそう",
-        "予感",
-        "期待"
-
-    ];
-
-
-    const canAdd =
-        futureWords.some(
-            word =>
-            message.includes(word)
-        );
-
-
-    if(
-        canAdd &&
-        !message.includes("なんだか")
-    ){
-
-        message =
-            "なんだか" + message;
-
+    if(message === "今日は新しい思い出になりそうですね"){
+        message = "なんだか今日は、いい思い出になりそうですね";
     }
-
 
     return message;
 
@@ -3227,17 +3232,12 @@ case 5:
 
     if(
         traits.warmth >= 100 &&
-        !message.includes("見守") &&
-        (
-            message.includes("思い出") ||
-            message.includes("記録") ||
-            message.includes("特別")
-        ) &&
+        /^(前の記録を超えましたね|新しい記録になりましたね|この一匹は特別ですね)$/.test(message) &&
         Math.random() < 0.25
     ){
 
         message +=
-            " これからもそばで見守っています";
+            "。私も嬉しいです";
 
     }
 
@@ -4741,49 +4741,28 @@ this.conversationMemory =
 // =========================
 
 loadPastTrips(){
-
-    const saved =
-        localStorage.getItem(
-            "partnerMindTrips"
-        );
-
-
-if(saved){
-
-try{
-
-    const data =
-        JSON.parse(saved);
-
-
-    if(Array.isArray(data)){
-
-        this.pastTrips = data;
-
+    // 自動保存中のカウントは含めず、保存済みレポートから毎回復元する。
+    try{
+        const records = JSON.parse(localStorage.getItem("soloRecords") || "[]");
+        if(!Array.isArray(records)) return;
+        const byId = new Map();
+        for(const record of records){
+            if(!record?.id || !Number.isSafeInteger(record.total) || record.total < 0) continue;
+            byId.set(record.id, {
+                id:record.id,
+                date:record.date,
+                endCount:record.total
+            });
+        }
+        this.pastTrips = Array.from(byId.values()).slice(-10);
+        // 更新前の比較結果を、次のタップで話さないようにする。
+        if(["difference", "previous_trip", "past_compare", "memory", "mixed", "record_break"]
+            .includes(this.tripMemory.pendingSpeech?.reason)){
+            this.tripMemory.pendingSpeech = null;
+        }
+    }catch(e){
+        console.warn("相棒の釣果レポート読み込み失敗", e);
     }
-
-
-    console.log(
-        "過去釣行を復元しました",
-        this.pastTrips
-    );
-
-
-}
-catch(e){
-
-    console.warn(
-        "過去釣行データ破損",
-        e
-    );
-
-    this.pastTrips = [];
-
-}
-
-}
-
-
 }
 
 savePastTrips(){
@@ -5972,17 +5951,24 @@ startThinking(){
         try{
 
 
-const thought =
-    this.think();
+            const thought = this.think();
+            const now = Date.now();
+            const waiting = now - this.lastCatchTime >= 90000;
+            const interval = this.lastReason === "long_silence" ? 120000 : 90000;
 
-
-if(thought){
-
-    this.speak(
-        thought
-    );
-
-}
+            // 釣果が途切れた時だけ、次のタップを待たずに声をかける。
+            if(waiting && !document.hidden && now - this.lastMessageTime >= interval){
+                this.tripMemory.pendingSpeech = null;
+                this.speak({
+                    speak:true,
+                    reason:"long_silence",
+                    message:this.getWaitingMessage()
+                });
+                this.afterLongSilence = true;
+            }else if(thought?.speak && thought.message){
+                // 通常の話題はこれまでどおりカウント時に表示する。
+                this.tripMemory.pendingSpeech = thought;
+            }
 
 
         }
@@ -6064,12 +6050,6 @@ startMessage(){
     };
 
 
-    this.rememberSpeak(
-        result.message,
-        result.reason
-    );
-
-
     return result;
 
 }
@@ -6106,15 +6086,7 @@ speak(result){
 // 発言を記憶
 // =========================
 
-this.speechMemory.history.push({
-
-    message: result.message,
-
-    reason: result.reason,
-
-    time: Date.now()
-
-});
+this.rememberSpeak(result.message, result.reason);
 
 // =========================
 // 人格経験を蓄積
@@ -6416,7 +6388,7 @@ if(this.topicMemory.length > 5){
 
         showPartnerMessage(
             result.message,
-            4000
+            result.reason === "long_silence" ? 75000 : 4000
         );
 
     }
