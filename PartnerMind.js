@@ -2,6 +2,13 @@
    PartnerMind
 ================================================== */
 
+// 入力判定と通常の雑談の間隔は別に管理する。単位はミリ秒。
+const partnerTiming = Object.freeze({
+    multi:3000, welcome:60000, pending:45000, idleGap:8*60000,
+    retry:3*60000, highlightMin:2*60000, highlightMax:15*60000,
+    ordinary:180000, recent:30*60000, window:10*60000
+});
+
 class PartnerMind {
 
     constructor(initialCount = 0){
@@ -14,6 +21,7 @@ class PartnerMind {
     // =========================
 
     this.totalCount = initialCount;
+    this.startMessageShown = false;
 
     this.lastCatchTime = Date.now();
 
@@ -166,37 +174,7 @@ this.personalityMemory = {
 // 釣行思い出
 // =========================
 
-this.tripMemory = {
-
-    startCount:0,
-
-    endCount:0,
-
-    maxCount:0,
-
-    catchCount:0,
-
-    mood:"normal",
-
-    date:null,
-
-    events:[],
-
-
-    // =========================
-    // 今日の釣果履歴
-    // =========================
-
-    history:[],
-
-
-    // =========================
-    // 記録更新発言済み
-    // =========================
-
-    recordAnnounced:false
-
-};
+this.initializeTripMemory();
 
 // =========================
 // 思い出発言記憶
@@ -209,20 +187,13 @@ this.pastMessageHistory = [];
 // 過去釣行履歴
 // =========================
 
+this.savedTrips = [];
+this.dailyReports = {past:0,hundredDays:0};
 this.pastTrips = [];
 
 // 過去釣行読み込み
 
 this.loadPastTrips();
-
-
-// 今日の開始記録
-
-this.tripMemory.startCount =
-    this.totalCount;
-
-this.tripMemory.date =
-    new Date().toLocaleDateString();
 
 
 // 新しい釣行開始時は記録発言状態をリセット
@@ -235,6 +206,16 @@ this.personalityMemory.recordAnnounced = false;
 // 保存データ読み込み
 
 this.loadPersonalityMemory();
+this.prepareJournal();
+// 以前の親密度はそのまま継承。信頼度が未保存の旧版だけ0から始める。
+const memory = this.personalityMemory;
+for(const [key, fallback] of [["closeness", 50], ["trust", 0]]){
+    memory[key] = Number.isFinite(memory[key]) ? Math.max(0, Math.min(100, memory[key])) : fallback;
+}
+this.lastEmotionTime = Date.now();
+this.catchBatches = { left:null, right:null };
+this.multiCatchWindow = partnerTiming.multi;
+this.beginCatchDay();
 
 this.loadConversationMemory();
 
@@ -264,7 +245,7 @@ this.state = {
 
     concern:0,
 
-    trust:0,
+    trust:this.personalityMemory.trust,
 
 
     // =========================
@@ -470,13 +451,1025 @@ this.lastReason = null;
 }
 
 
-observe(count) {
+// 初回とオールクリア後で釣行メモリの項目を揃える。
+initializeTripMemory(){
+    this.tripMemory = {
+
+        startCount:0,
+
+        endCount:0,
+
+        maxCount:0,
+
+        catchCount:0,
+
+        mood:"normal",
+
+        date:null,
+
+        events:[],
+
+
+        // =========================
+        // 今日の釣果履歴
+        // =========================
+
+        history:[],
+
+
+        // =========================
+        // 記録更新発言済み
+        // =========================
+
+        recordAnnounced:false
+
+    };
+
+    // 今日の開始記録
+
+    this.tripMemory.startCount =
+        this.totalCount;
+
+    this.tripMemory.date =
+        new Date().toLocaleDateString();
+}
+
+// 同日に途中保存されたレポートは、その日の最大値を1回だけ集計。
+reportMemories(){
+    const days = new Map();
+    for(const {date, endCount} of this.savedTrips){
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date))) continue;
+        days.set(date, Math.max(days.get(date) || 0, endCount));
+    }
+    const dates = [...days.keys()].sort();
+    const toughest = dates.reduce((low, day) =>
+        !low || days.get(day) < days.get(low) ? day : low, null);
+    return {
+        dates, toughest, days,
+        firstHundred:dates.find(day => days.get(day) >= 100),
+        total:[...days.values()].reduce((sum, count) => sum + count, 0)
+    };
+}
+
+prepareJournal(){
+    const memory = this.personalityMemory;
+    const reports = this.reportMemories();
+    const dates = reports.dates;
+    if(!memory.journal || typeof memory.journal !== "object" || Array.isArray(memory.journal)){
+        memory.journal = {
+            days:dates.length, firstDay:dates[0], lastDay:dates[dates.length - 1],
+            firstHundred:reports.firstHundred
+        };
+    }
+}
+
+// 日付の差は端末の現地日付同士で比較。再入場や同日のACは数えない。
+// 11月1日～翌年10月末を、開始年で識別する。
+seasonOf(day){
+    return Number(day.slice(0,4)) - (Number(day.slice(5,7)) < 11 ? 1 : 0);
+}
+
+registerTrip(){
+    const day = getSoloLocalDate(new Date());
+    const journal = this.personalityMemory.journal;
+    if(journal.lastDay === day) return null;
+    const years = Number(day.slice(0,4))-Number(journal.firstDay?.slice(0,4));
+    const anniversary = years > 0 && day.slice(5) === journal.firstDay?.slice(5);
+    if(anniversary) this.addExperience(5);
+    const gap = (Date.parse(day) - Date.parse(journal.lastDay)) / 86400000;
+    const season = this.seasonOf(day);
+    const seasons = new Set(Array.isArray(journal.seasons) ? journal.seasons.filter(Number.isInteger) : []);
+    for(const date of [journal.firstDay,journal.lastDay,...(this.dailyReports.dates || [])]){
+        if(date && date < day) seasons.add(this.seasonOf(date));
+    }
+    const newSeason = seasons.size > 0 && !seasons.has(season);
+    seasons.add(season);
+    journal.seasons = [...seasons];
+    journal.run = gap === 1 ? (journal.run || 1)+1 : 1;
+    journal.bestRun = Math.max(journal.bestRun || 0,journal.run);
+    journal.firstDay ||= day;
+    journal.lastDay = day;
+    journal.days = (Number.isSafeInteger(journal.days) ? journal.days : 0) + 1;
+    this.savePersonalityMemory();
+    if(anniversary) return years === 1 ? "初めての釣行から一年ですね" : "今日は私たちの記念日ですね";
+    if(newSeason) return "一緒に" + seasons.size + "シーズン目ですね！";
+    if(journal.run === 3 || journal.run%5 === 0) return "今日で" + journal.run + "日連続ですね！";
+    if(gap >= 300 && gap <= 425) return "またこの季節が来ましたね！";
+    if(gap >= 180) return "この日を待っていました！";
+    if(gap >= 30) return "お久しぶりですね！";
+    if(journal.days % 10 === 0 && journal.days <= 99999) return "今日で一緒に" + journal.days + "日目ですね";
+    if(gap >= 7) return "また会えて嬉しいです";
+    if(gap === 1) return "今日も一緒ですね！";
+    return null;
+}
+
+rememberFirsts(count){
+    const journal = this.personalityMemory.journal;
+    const day = getSoloLocalDate(new Date());
+    if(count >= 100 && !journal.firstHundred) journal.firstHundred = day;
+    for(const n of [200,300]){
+        const key = "first" + n;
+        if(count < n && journal[key] === day && this.getPastBest() < n) delete journal[key];
+    }
+    if(count < 100 && journal.firstHundred === day){
+        journal.firstHundred = this.reportMemories().firstHundred;
+    }
+    // 6連以上を「初めての5連」として記憶しない。▼による6連→5連の訂正にも対応。
+    const catches = this.personalityMemory.multiCatch;
+    if([catches.left, catches.right].some(entries => entries.some(([, size]) => size === 5))){
+        journal.firstFive ||= day;
+    }else if(journal.firstFive === day){
+        delete journal.firstFive;
+    }
+}
+
+// 長い待ち時間に、過去の実績に基づく思い出を1日1回まで。
+sharedMemory(){
+    const journal = this.personalityMemory.journal;
+    const day = getSoloLocalDate(new Date());
+    if(journal.recalled === day || Math.random() >= 0.15) return null;
+    const reports = this.reportMemories();
+    const choices = [];
+    if(journal.firstHundred && journal.firstHundred < day) choices.push("初めての100匹、覚えてます？");
+    if(journal.firstFive && journal.firstFive < day) choices.push("初めての5連掛け、嬉しかったな");
+    if(journal.firstDay && journal.firstDay < day) choices.push("初めて一緒に釣った日、覚えてます？");
+    const lastYear = Number(day.slice(0, 4)) - 1;
+    if(reports.dates.some(date => Number(date.slice(0, 4)) === lastYear &&
+        date.slice(5, 7) === day.slice(5, 7))) choices.push("去年の今頃も一緒でしたね");
+    if(journal.seasons?.length >= 2) choices.push("今年も一緒に釣れて嬉しいです");
+    if(journal.days >= 30) choices.push("一緒にいろいろ釣りましたね");
+    if(journal.bestRun >= 3 && journal.run < journal.bestRun)
+        choices.push(journal.bestRun + "日連続で釣りに来ましたね");
+    if(journal.days >= 10) choices.push("一緒に釣るのも" + journal.days + "日目ですね");
+    const best = this.getPastBest();
+    if(best) choices.push("これまでの最高は" + best + "匹ですね");
+    if(reports.total > 0) choices.push("記録を合わせると" + reports.total + "匹です");
+    if(reports.dates.length >= 2 && reports.toughest < day){
+        const [, month, date] = reports.toughest.split("-");
+        choices.push(Number(month) + "月" + Number(date) + "日の釣り、覚えてます？");
+    }
+    const fresh = choices.filter(text => text.length <= 18 && !this.isRepeatedMessage(text));
+    if(!fresh.length) return null;
+    journal.recalled = day;
+    return this.randomChoice(fresh);
+}
+
+// 小数の経験値を0.1単位で管理する。
+addExperience(points){
+    const m = this.personalityMemory;
+    m.experience = Math.max(0, Math.round((m.experience + points)*10)/10);
+    this.updatePersonality();
+}
+
+growBond(event){
+    const memory = this.personalityMemory;
+    const day = getSoloLocalDate(new Date());
+    if(memory.bondDay?.date !== day) memory.bondDay = { date:day };
+    if(memory.bondDay[event]) return;
+    const gain = { trip:1, waiting:0.5, report:1, multi:0.5, record:1 }[event];
+    memory.bondDay[event] = true;
+    const points = {trip:2, report:2, record:3}[event];
+    if(points) this.addExperience(points);
+    this.state.trust = Math.min(100, this.state.trust + gain);
+    if(event === "waiting" || event === "trip"){
+        memory.closeness = Math.min(100, memory.closeness + 0.25);
+    }
+    this.savePersonalityMemory();
+}
+
+onReportSaved(){
+    // 保存成功時は、3秒以内の最後の入力も保存済みの釣果に含める。
+    for(const side of ["left","right"]){
+        const batch = this.catchBatches[side];
+        if(batch) this.finishCatch(side,batch);
+    }
+    const {journal,multiCatch} = this.personalityMemory;
+    journal.savedGroups = Math.max(journal.savedGroups || 0,multiCatch.left.length+multiCatch.right.length);
+    if(this.milestones.bonuses?.record) this.milestones.savedRecord = true;
+    delete this.milestones.priorRecord;
+    delete this.milestones.rare;
+    this.milestones.gains = [];
+    this.milestones.bonuses = {};
+    this.saveMilestones();
+    this.loadPastTrips();
+    if(!this.personalityMemory.journal.firstHundred && this.getPastBest() >= 100){
+        this.personalityMemory.journal.firstHundred = this.reportMemories().firstHundred;
+        this.savePersonalityMemory();
+    }
+    this.growBond("report");
+    this.savePersonalityMemory();
+}
+
+// 直近3分は喜びを残し、その後は時間に応じて平常値50へ戻す。
+settleEmotions(now){
+    const start = Math.max(this.lastEmotionTime, this.lastCatchTime + 180000);
+    const elapsed = Math.max(0, now - start);
+    this.lastEmotionTime = now;
+    this.state.happiness = 50 + (this.state.happiness - 50) * Math.pow(0.5, elapsed / 300000);
+    const minutes = Math.max(0, now - this.lastCatchTime) / 60000;
+    this.state.concern = Math.min(100, Math.max(0, (minutes - 10) * 5));
+}
+
+// 退出理由は当日・端末内だけ。保存の失敗や終了のキャンセルでは呼ばない。
+leaveCounter(finished){
+    // 画面を閉じただけのときや、レポート保存に失敗したときは確定しない。
+    const farewell = this.milestones.farewell;
+    if(finished && farewell?.count === this.totalCount){
+        this.personalityMemory.journal.lastFarewell = farewell.line;
+        this.savePersonalityMemory();
+    }
+    delete this.milestones.highlight;
+    this.milestones.pausedAt = Date.now();
+    this.milestones.lastHit = this.lastCatchTime;
+    this.tripMemory.pendingSpeech = null;
+    this.milestones.returnMode = finished ? "finished" : "temporary";
+    this.saveMilestones();
+}
+
+welcomeBack(count){
+    const state = this.milestones;
+    const mode = state.returnMode;
+    if(!mode && (this.thinkingState.running || !count)) return false;
+    delete state.returnMode;
+    const now = Date.now();
+    this.startMessageShown = true;
+    // 直近の釣果のひと言を遮らず、短時間の往復では繰り返さない。
+    if(!this.catchBatches.left && !this.catchBatches.right &&
+       now - this.lastMessageTime >= 5000 && now - (state.lastWelcome || 0) >= partnerTiming.welcome){
+        const choices = mode === "finished"
+            ? ["おっ、もうひと勝負ですか？", "また一緒に釣れますね！"]
+            : ["おかえりなさい！", "さあ、続きですね！"];
+        state.lastWelcome = now;
+        this.speak({speak:true,reason:"start",message:this.randomChoice(choices)});
+    }
+    this.saveMilestones();
+    return true;
+}
+
+// 復元した合計は新しい釣果として記録しない。
+startTrip(count = this.totalCount){
+    this.beginCatchDay();
+    const state = this.milestones;
+    const now = Date.now();
+    const paused = state.pausedAt != null;
+    const away = paused ? Math.max(0, now-state.pausedAt) : 0;
+    if(!this.thinkingState.running || paused || state.startedAt == null){
+        this.waitAnchor = null;
+        if(state.startedAt != null) state.startedAt += away;
+        const lastHit = state.lastHit == null ? state.startedAt ?? now : state.lastHit + away;
+        this.lastCatchTime = Math.min(now,lastHit);
+        if(state.returnMode === "finished"){
+            this.lastCatchTime = now;
+            this.afterLongSilence = false;
+            this.tripMemory.lastStreakCount = null;
+            this.memory.catchHistory = [];
+        }
+        this.lastEmotionTime = now;
+        this.thinkingState.lastThinkTime = now;
+        state.lastHit = this.lastCatchTime;
+        delete state.pausedAt;
+        for(const item of this.tripMemory.history || []) item.time += away;
+        this.saveMilestones();
+    }
+    const reunion = this.registerTrip();
+    this.growBond("trip");
+    // 復元済みの節目は読み上げない。判定待ちの再入場では確定を待つ。
+    if(!this.catchBatches.left && !this.catchBatches.right){
+        this.advanceMilestones(count, false);
+    }
+    this.totalCount = count;
+    if(!this.thinkingState.running){
+        this.tripMemory.startCount = count;
+    }
+
+    if(!this.welcomeBack(count) && count === 0 && !this.startMessageShown){
+        this.startMessageShown = true;
+        const result = this.startMessage(reunion);
+        if(result) this.speak(result);
+    }
+
+    // 再入場時の二重起動は startThinking() で防ぐ。
+    this.startThinking();
+}
+
+// 人格・長期記憶と稼働中の思考ループは維持する。
+resetTrip(){
+    this.memory.catchHistory = [];
+    this.undoGrowth("left",0,0);
+    this.state.happiness = 50;
+    this.state.concern = 0;
+    this.lastEmotionTime = Date.now();
+    this.correctMultiCatch("left", 0);
+    this.correctMultiCatch("right", 0);
+    this.undoGrowth("right",0,0);
+    this.resetMilestones();
+    this.rememberFirsts(0);
+    this.savePersonalityMemory();
+    resetPartnerState();
+    this.totalCount = 0;
+    this.initializeTripMemory();
+    this.personalityMemory.recordAnnounced = false;
+
+
+    // 初回開始メッセージ状態リセット
+
+    this.startMessageShown = false;
+
+
+    this.focus = {
+
+        topic:null,
+
+        since:0,
+
+        strength:0
+
+    };
+
+
+    this.thought.level = 0;
+
+
+    this.innerThought = {
+
+        message:null,
+
+        reason:null,
+
+        confidence:0,
+
+        since:0
+
+    };
+
+
+    // =========================
+    // 今日の感情・発言状態リセット
+    // =========================
+
+    this.afterLongSilence = false;
+
+
+    this.lastCatchTime =
+        Date.now();
+
+
+    this.lastMessageTime =
+        Date.now();
+
+
+    this.speechControl.fatigue = 0;
+
+
+    this.lingeringThought = {
+
+        topic:null,
+
+        strength:0,
+
+        created:0
+
+    };
+
+
+    console.log(
+        "PartnerMind 今日の状態をリセットしました"
+    );
+}
+
+// 片側Cの確定後。残った合計を新しい釣果として加算しない。
+syncAfterClear(count, side){
+    if(side){
+        this.correctMultiCatch(side, 0);
+        this.undoGrowth(side,0,count);
+    }
+    if(count === this.totalCount) return;
+
+    this.totalCount = count;
+    this.initializeTripMemory();
+    // 左右が混在した履歴で連掛けやペースを判定しない。
+    this.memory.catchHistory = [];
+    this.lastCatchTime = Date.now();
+    this.syncCorrectedCount(count);
+}
+
+// ▼は時間別集計と同じ側の最新1匹を取り消す。復元前の履歴は推測しない。
+syncAfterDecrease(count, side, sideCount){
+    this.correctMultiCatch(side, sideCount);
+    this.undoGrowth(side,sideCount,count);
+    const trip = this.tripMemory;
+    const tracked = Math.max(0, count + 1 - trip.startCount);
+    let fromStart = false;
+    for(const history of [trip.history, trip.events, this.memory.catchHistory]){
+        // AC前の古い記録は今回の釣果に含めない。
+        if(history.length > tracked){
+            history.splice(0, history.length - tracked);
+        }
+        let index = history.length - 1;
+        while(index >= 0 && history[index].side !== side) index--;
+        if(history === this.memory.catchHistory && index < 0 && tracked <= history.length){
+            fromStart = true;
+        }
+        if(index >= 0){
+            const [removed] = history.splice(index, 1);
+            const next = history[index];
+            if(next && next.interval != null){
+                const gap = Number(removed.interval) + Number(next.interval);
+                next.interval = typeof next.interval === "string" ? gap.toFixed(1) : gap;
+            }
+        }
+        // 復元時や保持件数を超えた場合は、残った履歴の合計だけを合わせる。
+        for(let i = 0; i < history.length; i++){
+            history[i].count = count - history.length + i + 1;
+        }
+    }
+    this.totalCount = count;
+    if(fromStart && trip.startCount > 0) trip.startCount--;
+    trip.startCount = Math.min(trip.startCount, count);
+    trip.pendingSpeech = null;
+    if(trip.lastStreakCount > count) trip.lastStreakCount = null;
+    const last = trip.history[trip.history.length - 1];
+    this.lastCatchTime = last ? last.time : Date.now();
+    this.syncCorrectedCount(count);
+}
+
+// Cと▼で共通の補正。6連から5連への訂正時だけ初回達成を再判定。
+syncCorrectedCount(count){
+    this.invalidateFarewell();
+    const m = this.personalityMemory;
+    this.milestones.lastHit = this.lastCatchTime;
+    this.saveMilestones();
+    const firstFive = m.journal.firstFive;
+    this.rememberFirsts(count);
+    if(!firstFive && m.journal.firstFive && m.bondDay && !m.bondDay.five){
+        m.bondDay.five = true;
+        this.addExperience(3);
+        (this.milestones.bonuses ||= {}).five = {points:3,trust:0};
+        this.saveMilestones();
+    }
+    this.tripMemory.recordGoal = null;
+    const best = this.getPastBest();
+    const keepAnnouncement = !!best && count > best && this.personalityMemory.recordAnnounced;
+    this.tripMemory.catchCount = count;
+    this.tripMemory.maxCount = count;
+    this.tripMemory.recordAnnounced = keepAnnouncement;
+    this.personalityMemory.recordAnnounced = keepAnnouncement;
+    this.savePersonalityMemory();
+    this.afterLongSilence = false;
+    this.focus = { topic:null, since:0, strength:0 };
+    this.thought.topic = null;
+    this.thought.level = 0;
+    this.innerThought = { message:null, reason:null, confidence:0, since:0 };
+    this.lingeringThought = { topic:null, strength:0, created:0 };
+    this.lastReason = null;
+    this.lastThought = { topic:null, reason:null, message:null, time:0 };
+
+    totalCounts = count;
+    lastCountTime = this.lastCatchTime;
+
+    // 送信通知は残し、訂正前の相棒の発言だけを閉じる。
+    const timers = PartnerMind.displayTimers;
+    if(timers?.isSpeech){
+        clearTimeout(timers.scroll);
+        clearTimeout(timers.hide);
+        clearTimeout(timers.reset);
+        PartnerMind.displayTimers = null;
+        const bar = document.querySelector(".info-placeholder-text");
+        if(bar){
+            bar.classList.remove("show", "scroll-text");
+            bar.style.transition = "opacity .5s ease-in-out";
+            bar.style.transform = "translateX(0)";
+            bar.textContent = "";
+        }
+    }
+}
+
+// 連掛けは同じ穴の連続入力だけを対象にする。通常の好調判定とは別に管理。
+beginCatchDay(){
+    const day = getSoloLocalDate(new Date());
+    if(this.milestones?.day !== day){
+        this.resetMilestones(true);
+    }
+    const saved = this.personalityMemory.multiCatch;
+    const validSide = entries => Array.isArray(entries) && entries.every(entry =>
+        Array.isArray(entry) && entry.length === 2 && Number.isSafeInteger(entry[0]) &&
+        Number.isSafeInteger(entry[1]) && entry[0] >= entry[1] && entry[1] >= 2);
+    const old = saved && Number.isSafeInteger(saved.pastBest) &&
+        Number.isSafeInteger(saved.pastGroups) && validSide(saved.left) && validSide(saved.right)
+        ? saved : null;
+    if(old?.day === day) return;
+    if(old){
+        const journal = this.personalityMemory.journal;
+        journal.bestGroups = Math.max(journal.bestGroups || 0, old.left.length+old.right.length,
+            journal.savedGroups || 0);
+        delete journal.savedGroups;
+    }
+    for(const side of ["left", "right"]) this.cancelCatchBatch(side);
+    const previous = old ? this.multiCatchStats() : { best:0, groups:0 };
+    this.personalityMemory.multiCatch = {
+        day, pastBest:previous.best, pastGroups:previous.groups, left:[], right:[]
+    };
+    this.lastMultiCatch = null;
+    this.personalityMemory.recordAnnounced = false;
+    if(old && this.state){
+        this.loadPastTrips();
+        this.initializeTripMemory();
+        this.memory.catchHistory = [];
+        this.lastCatchTime = Date.now();
+        // ホームのまま日付が変わった日は、カウンターへ入った時点から計る。
+        if(document.querySelector("#soloCounterScreen.active")){
+            this.milestones.startedAt = this.lastCatchTime;
+            this.milestones.lastHit = this.lastCatchTime;
+        }
+        this.afterLongSilence = false;
+        this.state.happiness = 50;
+        this.state.concern = 0;
+        this.lastEmotionTime = Date.now();
+        this.syncAfterClear(0);
+        if(this.milestones.startedAt == null) delete this.milestones.lastHit;
+        this.saveMilestones();
+        this.startMessageShown = false;
+        this.savePersonalityMemory();
+    }
+}
+
+// 今日だけ、▼で訂正するために [その側の終了匹数, 連掛け数] を残す。
+multiCatchStats(){
+    const data = this.personalityMemory.multiCatch;
+    let today = 0;
+    for(const side of ["left", "right"]){
+        for(const [, size] of data[side]) today = Math.max(today, size);
+    }
+    return {
+        today,
+        best: Math.max(data.pastBest, today),
+        groups: data.pastGroups + data.left.length + data.right.length
+    };
+}
+
+cancelCatchBatch(side){
+    const batch = this.catchBatches[side];
+    if(batch) clearTimeout(batch.timer);
+    this.catchBatches[side] = null;
+}
+
+queueCatch(side, end, now){
+    let batch = this.catchBatches[side];
+    if(batch && now - batch.time > this.multiCatchWindow){
+        this.finishCatch(side, batch);
+        batch = null;
+    }
+    this.cancelCatchBatch(side);
+    // 同じ連掛けを通常の連続釣果としても褒めないよう、短期履歴に印を付ける。
+    const group = batch?.group || { at: Math.max(0,now-(this.milestones.startedAt ?? now)) };
+    const history = this.memory.catchHistory;
+    history[history.length - 1].group = group;
+    const next = { end, time:now, size:(batch?.size || 0) + 1, group };
+    this.catchBatches[side] = next;
+    next.timer = setTimeout(()=>this.finishCatch(side, next), this.multiCatchWindow);
+}
+
+correctMultiCatch(side, count){
+    const batch = this.catchBatches[side];
+    if(batch){
+        batch.size -= batch.end - count;
+        batch.end = count;
+        if(batch.size <= 0) this.cancelCatchBatch(side);
+    }
+    const records = this.personalityMemory.multiCatch[side];
+    const last = records[records.length - 1];
+    if(last && last[0] > count){
+        if(count === 0){
+            records.length = 0;
+        }else{
+            last[1] -= last[0] - count;
+            last[0] = count;
+            if(last[1] < 2) records.pop();
+        }
+        this.savePersonalityMemory();
+    }
+    if(this.lastMultiCatch?.side === side) this.lastMultiCatch = null;
+    if(!this.catchBatches[side] && this.lastMultiCatch?.deferred){
+        delete this.lastMultiCatch.deferred;
+    }
+}
+
+// 節目は左右合計で判定。釣行中だけの情報なので引継ぎ用の人格記憶とは分ける。
+resetMilestones(restore = false){
+    const day = getSoloLocalDate(new Date());
+    this.milestones = { day, checked:0, startedAt:null };
+    if(restore){
+        try{
+            const saved = JSON.parse(localStorage.getItem("partnerMindMilestones"));
+            if(saved?.day === day && Number.isSafeInteger(saved.checked) && saved.checked >= 0){
+                this.milestones.checked = saved.checked;
+                for(const key of ["priorRecord","pausedAt","lastHit","lastWelcome","lastIdle","hitOffset"]){
+                    if(Number.isFinite(saved[key])) this.milestones[key] = saved[key];
+                }
+                for(const key of ["story","rare","styleBefore","highlight"]){
+                    if(saved[key] && typeof saved[key] === "object") this.milestones[key] = saved[key];
+                }
+                const farewell = saved.farewell;
+                if(Number.isSafeInteger(farewell?.count) && typeof farewell.line === "string" &&
+                   farewell.line.length > 0 && farewell.line.length <= 18){
+                    this.milestones.farewell = {count:farewell.count,line:farewell.line};
+                }
+                this.milestones.savedRecord = saved.savedRecord === true;
+                this.milestones.compared = saved.compared === true;
+                this.milestones.personal = saved.personal === true;
+                this.milestones.spokeBest = saved.spokeBest === true;
+                if(Array.isArray(saved.spoken)) this.milestones.spoken = saved.spoken.filter(Number.isFinite).slice(-5);
+                if(Array.isArray(saved.timeLines)) this.milestones.timeLines = saved.timeLines;
+                if(Array.isArray(saved.recalledHighlights)) this.milestones.recalledHighlights = saved.recalledHighlights;
+                if(Array.isArray(saved.hits)) this.milestones.hits = saved.hits.filter(hit =>
+                    Array.isArray(hit) && hit.length === 4 && hit.every(Number.isFinite));
+                this.milestones.returnMode = saved.returnMode;
+                if(Array.isArray(saved.gains)) this.milestones.gains = saved.gains;
+                this.milestones.bonuses = saved.bonuses || {};
+                if(Number.isFinite(saved.startedAt)) this.milestones.startedAt = saved.startedAt;
+            }
+        }catch(error){
+            console.warn("節目の記録を読み込めませんでした", error);
+        }
+    }else{
+        this.saveMilestones();
+    }
+}
+
+saveMilestones(){
+    try{
+        localStorage.setItem("partnerMindMilestones", JSON.stringify(this.milestones));
+    }catch(error){
+        console.warn("節目の記録を保存できませんでした", error);
+    }
+}
+
+nextMilestone(){
+    const last = this.milestones.checked;
+    return last + (last < 100 ? 10 : 50);
+}
+
+// ▼・片側Cでは判定済みの位置を戻さない。抽選に外れた場合も同じ。
+advanceMilestones(count, announce = true){
+    const state = this.milestones;
+    if(state.startedAt === null){
+        state.startedAt = Date.now();
+        this.saveMilestones();
+    }
+    const step = count < 100 ? 10 : 50;
+    const mark = Math.floor(count / step) * step;
+    if(mark <= state.checked) return 0;
+    const from = state.checked;
+    state.checked = mark;
+    this.saveMilestones();
+    if(!announce) return 0;
+    // 長い連掛けで複数の節目を通過したら、必ず祝う節目を優先。
+    const guaranteed = mark >= 100 ? Math.floor(mark / 100) * 100 : mark >= 50 ? 50 : 10;
+    if(guaranteed > from) return guaranteed;
+    const chance = mark < 50 ? 0.4 : mark < 100 ? 0.3 : 0.5;
+    return Math.random() < chance ? mark : 0;
+}
+
+milestoneMessage(mark, size, record, pair = null){
+    const n = mark + "匹";
+    const special = mark === 500 || mark === 1000;
+    const passed = this.totalCount > mark;
+    const goal = n + (passed ? "突破" : "達成");
+    const { closeness, personalityLevel } = this.personalityMemory;
+    const close = closeness >= 80 || personalityLevel >= 4;
+    const familiar = closeness >= 60 || personalityLevel >= 2;
+    let text;
+    if(pair){
+        const catches = pair.left && pair.right
+            ? "左" + pair.left + "連、右" + pair.right + "連で"
+            : (pair.left || pair.right) + "連！合計";
+        const both = (special ? "★" : "") + catches + goal + "！";
+        if(both.length <= 18) return both;
+        if(("左右で" + goal + "！").length <= 18) return "左右で" + goal + "！";
+        return n + "！";
+    }
+    if(size >= 2){
+        text = size + "連掛けで" + goal + "！";
+        if(record) text = size + "連で" + goal + "！自己新です！";
+        if(special) text = "★" + text;
+    }else if(record){
+        text = (special ? "★" : "") + n + "！自己新記録ですね！";
+    }else if(special){
+        text = mark === 500 ? "★500匹！すごい一日ですね" : "★ついに1000匹！感激です！";
+    }else if(mark === 10){
+        const slow = this.afterLongSilence || Date.now() - this.milestones.startedAt >= 30 * 60 * 1000;
+        text = slow ? "やっと10匹！嬉しいですね" : "おっ、もう10匹ですね！";
+    }else if(mark === 50){
+        text = close ? "一緒に50匹、嬉しいです！" : "やりましたね！50匹です！";
+    }else if(mark < 100){
+        text = this.randomChoice([n + "、順調ですね", n + "まで来ましたね！"]);
+    }else if(mark % 100 === 50){
+        text = "気づけば" + n + "ですね";
+    }else if(this.milestones.story?.quiet && mark === 100){
+        text = "あの静かな時間から100匹です！";
+    }else if(personalityLevel >= 5){
+        text = n + "！思い出が増えましたね";
+    }else if(personalityLevel === 3 && !close){
+        text = n + "、嬉しいですね！";
+    }else if(close){
+        text = "一緒に" + n + "、嬉しいです！";
+    }else if(familiar){
+        text = "やりましたね！" + n + "です！";
+    }else{
+        text = n + "になりましたね！";
+    }
+    // 数字の桁が多くても文の途中で切らず、短い形に替える。
+    if(text.length <= 18) return text;
+    const compact = size + "連で" + goal + "！";
+    if(size >= 2 && compact.length <= 18) return compact;
+    return goal.length < 18 ? goal + "！" : n + "！";
+}
+
+speakMilestone(mark, size, pair = null){
+    const best = this.checkRecordBreak();
+    const added = pair ? (pair.left || 1) + (pair.right || 1) : size;
+    const record = best && this.totalCount - added <= best;
+    const first = this.personalityMemory.journal["first"+mark] === this.milestones.day;
+    const message = first && size === 1 && !pair ? "初の" + mark + "匹！感激です！" :
+        this.milestoneMessage(mark, size, record, pair);
+    this.tripMemory.pendingSpeech = null;
+    this.afterLongSilence = false;
+    this.speak({ speak:true, reason:record ? "record_break" : "milestone", message });
+}
+
+// 訂正用の差分は端末内の当日分だけ保持。レポート保存後は確定する。
+undoGrowth(side, count, total){
+    const m = this.personalityMemory;
+    delete this.milestones.highlight;
+    const entries = this.milestones.gains || [];
+    if(this.milestones.hits){
+        this.milestones.hits = this.milestones.hits.filter(hit=>{
+            if(hit[1] !== Number(side==="right")) return true;
+            if(hit[2] > count) return false;
+            hit[3] = Math.min(hit[3],count);
+            return true;
+        });
+        this.analyzeFishingStyle();
+    }
+    for(let i = entries.length-1; i >= 0; i--){
+        const e = entries[i];
+        if(e.side !== side || e.end <= count) continue;
+        const removed = Math.min(e.size, e.end-count);
+        const trust = Math.min(e.trust, removed*0.05);
+        this.state.trust = Math.max(0,this.state.trust-trust);
+        const remaining = e.size-removed;
+        const extra = n=>n>=2 ? Math.min(20,n*3) : 0;
+        this.state.excitement = Math.max(0,this.state.excitement-10*removed-extra(e.size)+extra(remaining));
+        this.state.mood = Math.max(50,this.state.mood-3*removed);
+        this.state.happiness = Math.max(50,100-(100-this.state.happiness)/Math.pow(0.95,removed));
+        e.trust -= trust;
+        e.size -= removed;
+        e.end = count;
+        if(!e.size || (e.multi && e.size < 2)){
+            this.addExperience(-e.talk);
+            m.closeness = Math.max(0,m.closeness-e.close);
+            e.talk = e.close = 0;
+        }
+        if(!e.size) entries.splice(i,1);
+    }
+    const data = m.multiCatch;
+    const groups = [...data.left,...data.right];
+    const valid = {multi:groups.length, five:groups.some(([,n])=>n===5),
+        hundred:total >= 100, record:total > this.getPastBest()};
+    for(const [key,ok] of Object.entries(valid)){
+        const bonus = this.milestones.bonuses?.[key];
+        if(ok || !bonus) continue;
+        this.addExperience(-bonus.points);
+        this.state.trust = Math.max(0,this.state.trust-bonus.trust);
+        if(m.bondDay) delete m.bondDay[key];
+        delete this.milestones.bonuses[key];
+    }
+    if(Number.isFinite(this.milestones.priorRecord)){
+        m.recordCount = Math.max(this.milestones.priorRecord,total);
+    }
+    if(total < this.milestones.rare?.minimum){
+        delete m.journal[this.milestones.rare.key];
+        delete this.milestones.rare;
+    }
+    if((this.milestones.hits?.length || 0) < 5 && this.milestones.story) this.milestones.story.fastMorning = false;
+    if(!total){
+        delete this.milestones.story;
+        Object.assign(this.state,{happiness:50, concern:0, excitement:0, mood:50});
+    }
+    this.saveMilestones();
+}
+
+finishCatch(side, batch){
+    if(this.catchBatches[side] !== batch) return;
+    const m = this.personalityMemory;
+    if(m.multiCatch.day !== getSoloLocalDate(new Date())){
+        this.cancelCatchBatch(side);
+        return;
+    }
+    if(m.bondDay?.date !== m.multiCatch.day) m.bondDay = {date:m.multiCatch.day};
+    const {size,end} = batch;
+    const hits = this.milestones.hits ||= [];
+    // [釣行中の経過ms, 右なら1, 先頭匹数, 終了匹数]。連掛けも1ヒット。
+    const at = batch.group.at;
+    const hit = [at, Number(side==="right"), end-size+1, end];
+    const index = hits.findIndex(item=>item[0]>at);
+    if(index < 0) hits.push(hit);
+    else hits.splice(index,0,hit);
+    if(hits.length > 500) this.milestones.hitOffset = hits.shift()[0];
+    this.analyzeFishingStyle();
+    this.milestones.lastHit = this.lastCatchTime;
+    const trust = Math.max(0, Math.min(100-this.state.trust,size*0.05));
+    this.state.trust += trust;
+    this.state.excitement = Math.min(100,this.state.excitement+10*size);
+    this.state.mood = Math.min(100,this.state.mood+3*size);
+    this.state.happiness = 100-(100-this.state.happiness)*Math.pow(0.95,size);
+    this.state.boredom *= Math.pow(0.3,size);
+    this.milestones.priorRecord ??= m.recordCount;
+    m.recordCount = Math.max(m.recordCount,this.totalCount);
+    const story = this.milestones.story ||= {};
+    const elapsed = Date.now()-(this.milestones.startedAt ?? Date.now());
+    if(elapsed <= 600000 && hits.length >= 5 && new Date().getHours()<12) story.fastMorning = true;
+    const prior = hits[index < 0 ? hits.length-2 : index-1];
+    if(at-(prior?.[0] ?? this.milestones.hitOffset ?? 0) >= partnerTiming.window){
+        story.quiet = true;
+        if(this.totalCount === size) story.slow = true;
+    }
+    const before = m.experience, close = m.closeness;
+    const bonuses = this.milestones.bonuses ||= {};
+    let points = 0;
+    const bonus = (key,value,event=false)=>{
+        if(m.bondDay?.[key]) return;
+        const old = this.state.trust;
+        if(event) this.growBond(key);
+        else{
+            m.bondDay[key] = true;
+            this.addExperience(value);
+        }
+        bonuses[key] = {points:value,trust:this.state.trust-old};
+        points += value;
+    };
+    if(size >= 2) bonus("multi",0,true);
+    if(size === 5 && !m.journal.firstFive) bonus("five",3);
+    if(!this.catchBatches[side==="left"?"right":"left"]){
+        if(this.totalCount >= 100 && !m.journal.firstHundred) bonus("hundred",3);
+        const best = this.getPastBest();
+        for(const n of [200,300]){
+            const key = "first" + n;
+            if(!m.journal[key] && this.totalCount >= n && this.milestones.checked < n &&
+               best < n && (this.milestones.priorRecord || 0) < n) m.journal[key] = m.multiCatch.day;
+        }
+        if(best && this.totalCount > best) bonus("record",3,true);
+    }
+    const { past, hundredDays } = this.dailyReports;
+    const rare = past < 10000 && past+this.totalCount >= 10000 ? "tenThousand" :
+        hundredDays === 9 && this.totalCount >= 100 ? "tenDays" : null;
+    const pending = this.catchBatches[side==="left"?"right":"left"];
+    if(rare && !pending && !m.journal[rare] && this.canChat()){
+        m.journal[rare] = true;
+        this.milestones.rare = {key:rare,minimum:rare === "tenDays" ? 100 : 10000-past};
+        this.rareLine = rare === "tenDays" ? "100匹以上の日が10日目ですね！" : "一緒に通算1万匹！感激です！";
+    }
+    this.reactToCatch(side,batch);
+    if(this.rareLine){
+        this.speak({speak:true,reason:"milestone",message:this.rareLine});
+        this.rareLine = null;
+    }
+    (this.milestones.gains ||= []).push({side,end,size,trust,multi:size>=2,
+        talk:Math.max(0,m.experience-before-points),close:m.closeness-close});
+    this.saveMilestones();
+    this.savePersonalityMemory();
+}
+
+reactToCatch(side, batch){
+    if(this.catchBatches[side] !== batch) return;
+    this.cancelCatchBatch(side);
+    const data = this.personalityMemory.multiCatch;
+    if(data.day !== getSoloLocalDate(new Date())) return;
+    const active = this.canChat();
+    const size = batch.size;
+    // 左右の入力が重なったときは、両側が確定した時点で一度だけ祝う。
+    const pending = this.catchBatches.left || this.catchBatches.right;
+    const mark = pending ? 0 : this.advanceMilestones(this.totalCount, active);
+    if(!pending && this.totalCount >= 100 && !this.personalityMemory.journal.firstHundred){
+        this.rememberFirsts(this.totalCount);
+        this.savePersonalityMemory();
+    }
+    if(size < 2){
+        if(this.rareLine) return;
+        const other = this.lastMultiCatch;
+        if(!pending && other?.deferred && other.side !== side){
+            const message = other.deferred;
+            delete other.deferred;
+            if(mark) this.speakMilestone(mark, size, { [other.side]:other.size });
+            else if(active) this.speak({ speak:true, reason:"multi_catch", message });
+            return;
+        }
+        if(mark){
+            this.speakMilestone(mark, size);
+            return;
+        }
+        if(active && !this.catchBatches.left && !this.catchBatches.right &&
+           !(this.lastMultiCatch && Date.now() - this.lastMultiCatch.time < 5000)){
+            this.immediateThink();
+        }
+        return;
+    }
+
+    const previous = this.multiCatchStats();
+    data[side].push([batch.end, size]);
+    if(size === 5) this.rememberFirsts(this.totalCount - (pending?.size || 0));
+
+    this.state.excitement = Math.min(100, this.state.excitement + Math.min(20, size * 3));
+    this.tripMemory.pendingSpeech = null;
+    this.afterLongSilence = false;
+
+    // 左右がほぼ同時に確定した場合は両方の匹数を表示する。
+    const other = this.lastMultiCatch;
+    const now = Date.now();
+    let message;
+    let pair = null;
+    if(other && other.side !== side && now - other.time <= this.multiCatchWindow){
+        const left = side === "left" ? size : other.size;
+        const right = side === "right" ? size : other.size;
+        pair = { left, right };
+        message = "おぉ、左" + left + "連、右" + right + "連ですね！";
+    }else if(size === 10 && previous.best < 10){
+        message = "初の10連掛け！私もびっくり！";
+    }else if(this.milestones.story?.slow && !previous.today){
+        message = "待った分、" + size + "連は嬉しいですね！";
+    }else if(previous.best && size > previous.best){
+        message = size + "連掛け！自己新記録ですね！";
+    }else if(size === 2 && previous.today && data.pastGroups >= 3 &&
+             this.personalityMemory.journal.days >= 3 && Math.random()<0.2 &&
+             !this.isRepeatedMessage("今日も連掛け、嬉しいです！")){
+        message = "今日も連掛け、嬉しいです！";
+    }else if(size === 2 && previous.groups % 3 === 2){
+        message = "また2連掛け！お上手ですね";
+    }else if(size === 2){
+        message = previous.groups % 2 === 0 ? "おぉ!!Double Bite!!" :
+            this.randomChoice(["おっ、2連掛けが来ましたね！", "2連掛け、私も嬉しいです！"]);
+    }else if(previous.groups >= 2 && previous.groups % 3 === 2){
+        message = size + "連掛け、さすがですね！";
+    }else if(previous.today && size > previous.today){
+        message = "おっ、今日一番の" + size + "連掛けですね！";
+    }else{
+        message = ({3:"やりましたね、3連掛け！", 4:"わぁ、4連掛け！嬉しいですね",
+            5:"えっ、5連掛け！驚きました！"})[size] || "おぉ、" + size + "連掛け！すごいですね";
+    }
+    // 同じ連掛けが続いても、初回の驚きを何度も繰り返さない。
+    if(!pair && !mark && size <= previous.today && this.isRepeatedMessage(message)){
+        const n = size + "連";
+        const where = side === "left" ? "左" : "右";
+        const options = [
+            n + "掛け、見事ですね！",
+            "また" + n + "！嬉しいですね",
+            where + "に" + n + "、来ましたね！",
+            n + "、いい流れですね",
+            n + "掛け、私もわくわくします",
+            n + "！一緒に喜びましょう",
+            where + "は" + n + "で" + batch.end + "匹ですね",
+            "今度も" + n + "掛けですね！"
+        ].filter(text=>text.length <= 18 && !this.isRepeatedMessage(text));
+        const fresh = options.filter(text=>!this.isRepeatedTopic(text));
+        if(options.length) message = this.randomChoice(fresh.length ? fresh : options);
+        else{
+            const total = n + "で合計" + this.totalCount + "匹！";
+            message = total.length <= 18 ? total : n + "掛けですね！";
+        }
+    }
+    this.lastMultiCatch = { side, size, time:now };
+    if(this.rareLine) return;
+    if(mark && size === 10 && previous.best < 10 && !pair && !(this.getPastBest() && this.totalCount > this.getPastBest())){
+        const line = "初の10連掛け！合計" + this.totalCount + "匹！";
+        this.speak({ speak:true, reason:"multi_catch", message:line.length <= 18 ? line : message });
+    }else if(mark){
+        this.speakMilestone(mark, size, pair);
+    }else if(active && pending && this.totalCount >= this.nextMilestone()){
+        // 反対側が単発でも、確定時にこの連掛けを一言にまとめられるよう残す。
+        this.lastMultiCatch.deferred = message;
+        this.savePersonalityMemory();
+    }else if(active){
+        this.speak({ speak:true, reason:"multi_catch", message });
+    }else{
+        this.savePersonalityMemory();
+    }
+}
+
+observe(count, side, sideCount) {
 
     const now = Date.now();
 
 
 // カウントが増えた時だけ処理
   if (count > this.totalCount) {
+    this.invalidateFarewell();
+    // 日付変更後に画面を開いたまま釣り続けた場合も最初の釣果で登録する。
+    if(this.personalityMemory.journal.lastDay !== this.milestones.day){
+        this.registerTrip();
+        this.growBond("trip");
+    }
+    this.settleEmotions(now);
+    this.state.concern = 0;
 
 
 // 前回から何秒経過したか
@@ -507,6 +1500,7 @@ if(
 
 this.tripMemory.history.push({
 
+    side,
     count: count,
 
     time: now,
@@ -555,6 +1549,7 @@ this.tripMemory.catchCount =
 
         this.memory.catchHistory.push({
 
+            side,
             count: count,
 
             time: now,
@@ -584,68 +1579,7 @@ if(
 // ヒット時の感情変化
 // =========================
 
-// テンション上昇
-this.state.excitement += 10;
-
-
-// 機嫌アップ
-this.state.mood += 3;
-
-// =========================
-// 私の喜び
-// =========================
-
-this.state.happiness +=
-    5 - this.state.happiness*0.05;
-
-
-// 信頼も少し成長
-
-this.state.trust +=0.05;
-
-
-
-// 上限
-
-this.state.happiness =
-    Math.min(
-        this.state.happiness,
-        100
-    );
-
-
-this.state.trust =
-    Math.min(
-        this.state.trust,
-        100
-    );
-
-
-// 退屈を完全リセットせず余韻を残す
-
-this.state.boredom *= 0.3;
-
-// =========================
-// ユーザーの釣りスタイル学習
-// =========================
-
-// 記録更新
-if(count > this.personalityMemory.recordCount){
-
-    this.personalityMemory.recordCount = count;
-
-}
-
-
-
-// 上限調整
-this.state.excitement =
-    Math.min(this.state.excitement,100);
-
-
-this.state.mood =
-    Math.min(this.state.mood,100);
-
+// 感情と信頼度は左右別の連掛け判定後に反映する。
 // =========================
 // 今日の出来事を記録
 // =========================
@@ -654,6 +1588,7 @@ this.tripMemory.events.push({
 
     time:Date.now(),
 
+    side,
     count:count,
 
     mood:this.state.mood,
@@ -676,33 +1611,22 @@ if(
 }
 
 
-        console.log(
-            `PartnerMind 観察：${count}匹`
-        );
 
 
-        console.log(
-            "記憶:",
-            this.memory.catchHistory
-        );
 
 
-        console.log(
-    "状態:",
-    this.state
-);
 
-// =========================
-// 釣り方を学習
-// =========================
-
-this.analyzeFishingStyle();
+// 学習は連掛けが確定した時点で行う。
 
 // =========================
 // 即時思考チェック
 // =========================
 
-this.immediateThink();
+if((side === "left" || side === "right") && Number.isInteger(sideCount)){
+    this.queueCatch(side, sideCount, now);
+}else{
+    this.immediateThink();
+}
 
 
 }
@@ -719,16 +1643,23 @@ this.immediateThink();
 immediateThink(){
 
     const now = Date.now();
-    const afterWait = this.afterLongSilence;
+    const flow = this.fishingFlow(now);
+    const history = this.milestones.hits || [];
+    const last = history[history.length-1];
+    const prior = history[history.length-2];
+    const waited = last && prior && last[0]-prior[0] >= partnerTiming.window;
+    const afterWait = this.afterLongSilence &&
+        (waited || !prior || this.lastReason === "long_silence" || flow.halfHour <= 3);
     this.afterLongSilence = false;
     if(afterWait) this.tripMemory.lastStreakCount = null;
     const firstCatch = this.totalCount === 1;
     const record = this.checkRecordBreak();
+    const nearBest = this.getPastBest();
+    const target = Math.ceil(this.totalCount / 100) * 100;
+    const nearGoal = target <= 99999999 && target - this.totalCount === 5 && this.milestones.checked < target;
+    const following = this.lastReason === "multi_catch" && now - this.lastMessageTime < 60000;
 
 
-    console.log(
-        "即時思考チェック"
-    );
 
 
     // =========================
@@ -739,9 +1670,6 @@ immediateThink(){
         !firstCatch && !record && !afterWait && now - this.lastMessageTime < 5000
     ){
 
-        console.log(
-            "即時思考キャンセル：発言直後"
-        );
 
         return;
 
@@ -770,8 +1698,9 @@ immediateThink(){
 
             reason:"record_break",
 
-            message:
-                this.getMessage(
+            message:this.tripMemory.recordGoal === record + 1
+                ? "ついに自己記録を超えましたね！"
+                : this.getMessage(
                     "record_break"
                 )
 
@@ -792,17 +1721,38 @@ immediateThink(){
     }
 
     // 待った後の一匹は、次の思考ループを待たずに反応する
-    else if(afterWait){
-        result = {
-            speak:true,
-            reason:"after_wait",
-            message:this.getWaitReply()
-        };
+    else if(afterWait && !nearGoal && !(nearBest && this.totalCount === nearBest-2)){
+        if(!waited && !this.hasRoomForChat(now, flow)){
+            this.tripMemory.pendingSpeech = null;
+            return;
+        }
+        const story = this.milestones.story;
+        const morning = story?.fastMorning && !story.recalledMorning && flow.trend === "return";
+        const reply = this.getWaitReply();
+        const lines = [reply,"来ましたね、私もほっとしました"]
+            .filter(text=>text && !this.isRepeatedMessage(text));
+        if(!morning && !lines.length){
+            this.tripMemory.pendingSpeech = null;
+            return;
+        }
+        if(morning) story.recalledMorning = true;
+        result = {speak:true, reason:"after_wait",
+            message:morning ? "朝の勢い、戻ってきましたね！" :
+                this.lastReason === "long_silence" && lines.includes(reply) ? reply : this.randomChoice(lines)};
+
     }
 
+    // 通常の相づちより、直前の会話や目前の目標を優先。
+    else if(nearGoal && !this.isRepeatedMessage("あと5匹で" + target + "匹ですね")){
+        result = {speak:true, reason:"goal", message:"あと5匹で" + target + "匹ですね"};
+    }else if(nearBest && this.totalCount === nearBest - 2 &&
+             !this.isRepeatedMessage("あと3匹で自己新ですね！")){
+        this.tripMemory.recordGoal = nearBest + 1;
+        result = {speak:true, reason:"goal", message:"あと3匹で自己新ですね！"};
+    }else if(following && !this.isRepeatedMessage("まだ群れがいそうですね")){
+        result = {speak:true, reason:"emotion", message:"まだ群れがいそうですね"};
+    }
     // 爆釣反応
-    // =========================
-
     else {
 
 
@@ -847,8 +1797,30 @@ immediateThink(){
 
     const pending = this.tripMemory.pendingSpeech;
     this.tripMemory.pendingSpeech = null;
+    // 釣れ続けて待機の発言がない時間帯は、今の一匹に合う短い相づちを選ぶ。
+    if(!result && now-this.lastMessageTime >= 12*60000 && flow.recent >= 2 &&
+       this.hasRoomForChat(now,flow)){
+        const choices = [
+            this.generateExperienceRecall(),
+            "また一匹、嬉しいですね",
+            "穂先から目が離せませんね",
+            "私も楽しくなってきました",
+            "おっ、また来ましたね！"
+        ];
+        const line = choices.find(text=>text && !this.isRepeatedTopic(text) &&
+            !this.speechMemory.history.some(item=>item.message === text && now-item.time < 60*60000));
+        if(line) result = {speak:true,reason:"emotion",message:line};
+    }
+    // 直前の待ち時間に作った候補は、新しいヒットも含めて判定し直す。
+    if(!result && pending && now-pending.queuedAt <= partnerTiming.pending &&
+       ["experience_recall","today_good","today_slow"].includes(pending.reason)){
+        const message = this.generateExperienceRecall();
+        if(!message) return;
+        result = {speak:true,reason:"experience_recall",message};
+    }
 
     if(!result && pending){
+        if(now-pending.queuedAt > partnerTiming.pending || this.isRepeatedTopic(pending.message)) return;
         result = pending;
         if(pending.reason === "difference"){
             const diff = this.getDifferenceFromLastTrip();
@@ -864,9 +1836,6 @@ immediateThink(){
 
     if(!result){
 
-        console.log(
-            "即時反応なし"
-        );
 
         return;
 
@@ -878,6 +1847,11 @@ immediateThink(){
     // 口調補正
     // =========================
 
+    if(!firstCatch && !record && !afterWait && !following && result.reason !== "goal"){
+        if(!this.hasRoomForChat(now,flow) || this.isRepeatedTopic(result.message)) return;
+        if(this.isRepeatedMessage(result.message) && this.speechMemory.history.some(item=>
+           item.message === result.message && now-item.time < 60*60000)) return;
+    }
     result.message =
         this.applyPersonalityLevel(
 
@@ -891,10 +1865,6 @@ immediateThink(){
 
 
 
-    console.log(
-        "即時発言:",
-        result
-    );
 
 
 
@@ -916,8 +1886,12 @@ immediateThink(){
 
 getWaitReply(){
     const replies = {
-        "次は二匹目ですね。のんびり待ちましょう": "二匹目、来ましたね！",
-        "さっきも、じっくり待った後に来ましたね": "今回も待った甲斐がありましたね！",
+        "次の一匹が楽しみですね": "待ってました！嬉しいですね",
+        "群れが戻ってきますように": "おっ、戻ってきたのかな？",
+        "こんな日もありますよね": "待った甲斐がありましたね！",
+        "温かいものが恋しいですね": "来ましたね！元気が出ました",
+        "二匹目、のんびり待ちましょう": "二匹目、来ましたね！",
+        "さっきも待った後に来ましたね": "今回も待った甲斐がありましたね！",
         "さっきは立て続けに来ましたね": "また来ましたね！この一匹、嬉しいです",
         "少し静かな時間ですね": "静かな時間のあとの一匹、嬉しいですね",
         "今ごろ、エサを見に来ているかな": "おっ、エサを見つけてくれましたね！",
@@ -931,7 +1905,266 @@ getWaitReply(){
     return this.getMessage("after_wait");
 }
 
+// 途中保存の有無に関係なく、現在のカウントと一致する実測値だけで判定する。
+personalBest(count){
+    return this.personalBestLines(count)?.[0] ?? null;
+}
+
+personalBestLines(count){
+    const {journal,multiCatch} = this.personalityMemory;
+    const {seasonBest,hourlyBest} = this.dailyReports;
+    const groups = multiCatch.left.length+multiCatch.right.length;
+    if(journal.bestGroups > 0 && groups > journal.bestGroups)
+        return [
+            "連掛け" + groups + "回！今までで最多です", "連掛けの回数、自己新ですね！",
+            "連掛け" + groups + "回！最多ですね", "連掛けの新記録、嬉しいです！",
+            "連掛けの最多記録、忘れませんよ"
+        ];
+    if(seasonBest > 0 && count > seasonBest) return [
+        "今シーズン一番の釣果ですね！", "今季の最高記録、更新ですね！",
+        "今季一番！やりましたね", "今季の記録更新、私も嬉しいです",
+        "今季一番の釣り、忘れませんよ"
+    ];
+    const hourly = typeof liveHourlyHistory === "undefined" ? null : liveHourlyHistory.total;
+    if(hourlyBest > 0 && this.hasHourlyTotals({hourly,endCount:count}) && Math.max(...hourly)>hourlyBest)
+        return [
+            "時間別の釣果、自己新ですね！", "一時間の釣果、新記録ですね！",
+            "一時間で自己新！お見事です", "あの一時間、私も夢中でした",
+            "一時間の新記録、嬉しかったです"
+        ];
+    return null;
+}
+
+// 入力・訂正後は選び直す。前の表示は同じ一言を続けないためだけに使う。
+invalidateFarewell(){
+    if(this.milestones.farewell){
+        this.previousPreview = this.milestones.farewell.line;
+        delete this.milestones.farewell;
+    }
+}
+
+finishMessage(count){
+    const state = this.milestones;
+    if(state.farewell?.count === count) return state.farewell.line;
+
+    const memory = this.personalityMemory;
+    const level = memory.personalityLevel || this.getPersonalityLevel();
+    const close = memory.closeness >= 80 || level >= 4;
+    const familiar = memory.closeness >= 60 || level >= 2;
+    // 各候補は順に、丁寧な言い方・親しみのある言い方・一緒に過ごした気持ち。
+    const lines = this.finishLines(count);
+    const preferred = close ? lines.slice(2) : lines.slice(0,familiar ? 4 : 3);
+    const previous = state.farewell?.line ?? this.previousPreview;
+    const available = lines.filter(line=>line.length <= 18 && line !== memory.journal.lastFarewell);
+    const fresh = available.filter(line=>line !== previous);
+    const pool = fresh.length ? fresh : available;
+    const choices = pool.filter(line=>preferred.includes(line));
+    const line = this.randomChoice(choices.length ? choices : pool);
+    state.farewell = {count,line};
+    this.saveMilestones();
+    return line;
+}
+
+finishLines(count){
+    const state = this.milestones;
+    const data = this.personalityMemory.multiCatch;
+    const minutes = (Date.now()-(state.startedAt ?? Date.now()))/60000;
+    const groups = data.left.length + data.right.length +
+        Object.values(this.catchBatches).filter(batch=>batch?.size>=2).length;
+    if(!count) return [
+        "次の一匹も一緒に待ちましょう", "今日もお疲れさまでした",
+        "また一緒に挑戦しましょうね", "次の一匹、私も楽しみです",
+        "静かな時間もご一緒できましたね"
+    ];
+    const first = this.personalityMemory.journal.firstHundred;
+    for(const n of [300,200,100]){
+        const date = n === 100 ? first : this.personalityMemory.journal["first"+n];
+        if(count >= n && (date === data.day || (n === 100 && !date))){
+            const fish = n + "匹";
+            return [
+                "初の" + fish + "、忘れませんよ！", "初の" + fish + "、おめでとうございます",
+                "初の" + fish + "！やりましたね", "初の" + fish + "、私も感激です",
+                "初の" + fish + "、一緒に喜びましたね"
+            ];
+        }
+    }
+    const best = this.getPastBest();
+    if((state.savedRecord && count >= best) || state.bonuses?.record || (best && count > best)) return [
+        "自己新記録、私も嬉しいです！", "自己新記録、おめでとうございます",
+        "自己新記録！やりましたね", "自己新記録、一緒に喜びましたね",
+        "今日の自己新、忘れませんよ"
+    ];
+    const pending = Object.values(this.catchBatches).filter(Boolean);
+    const biggest = Math.max(this.multiCatchStats().today,...pending.map(batch=>batch.size));
+    const personal = this.personalBestLines(count);
+    if(personal) return personal;
+    if(biggest >= 5){
+        const catchName = biggest <= 99999 ? biggest + "連" : "連掛け";
+        return [
+            "あの" + catchName + "、忘れませんよ！", "あの" + catchName + "、お見事でした",
+            "あの" + catchName + "、すごかったですね", "あの" + catchName + "、私も驚きました",
+            "あの" + catchName + "、まだ嬉しいです"
+        ];
+    }
+    // 最後の一匹を実際に待った時間と、釣れてから終了までの時間を分ける。
+    const times = (state.hits || []).map(hit=>hit[0]);
+    for(const batch of pending) times.push(batch.group.at);
+    times.sort((a,b)=>a-b);
+    const last = times[times.length-1];
+    const before = times[times.length-2] ?? state.hitOffset ?? 0;
+    if(last-before >= 15*60000 && minutes*60000-last <= 10*60000)
+        return [
+            "最後の一匹、嬉しかったですね", "最後の一匹、待った甲斐がありました",
+            "最後の一匹、来てくれましたね", "最後の一匹、私もほっとしました",
+            "最後の一匹、一緒に喜びましたね"
+        ];
+    if(groups >= 3) return [
+        "連掛け続きで大興奮でした！", "今日は連掛けが多かったですね",
+        "何度も連掛け、お見事でした", "連掛けのたびに嬉しかったです",
+        "今日の連掛け、忘れませんよ"
+    ];
+    if(minutes >= 30 && !state.hitOffset){
+        const late = times.filter(t=>t>=minutes*30000).length;
+        if(late >= 4 && late >= (times.length-late)*2) return [
+            "後半、よく釣れましたね！", "後半の追い上げ、お見事でした",
+            "後半、ぐっと伸びましたね", "後半は私も夢中でした！",
+            "後半、楽しかったですね！"
+        ];
+    }
+    if(this.fishingFlow().trend === "return") return [
+        "また釣れ始めてよかったですね", "待った甲斐がありましたね",
+        "最後にまた来てくれましたね", "また釣れて私もほっとしました",
+        "一緒に待った甲斐がありましたね"
+    ];
+    if(minutes >= 180) return [
+        "長い一日、お疲れさまでした", "長い時間、お疲れさまでした",
+        "気づけばもうこんな時間ですね", "長い時間、ご一緒できて嬉しいです",
+        "一緒だと時間がたつのが早いですね"
+    ];
+    if(minutes >= 30 && count <= 3) return [
+        "一匹ずつ、大切な釣果ですね", "今日の一匹、嬉しかったですね",
+        "釣れた瞬間、嬉しかったですね", "あの一匹、私も嬉しかったです",
+        "一緒に待った時間も思い出ですね"
+    ];
+    return [
+        "今日もお疲れさまでした", "今日もありがとうございました",
+        "今日も楽しかったですね！", "また一緒に来ましょうね",
+        "今日もご一緒できて嬉しかったです", "次の釣りも楽しみです"
+    ];
+}
+
+// 余韻は既存の待機枠で一度だけ。訂正・終了後は持ち越さない。
+rememberHighlight(result){
+    const state = this.milestones;
+    let line;
+    if(result.reason === "record_break") line = "あの記録、忘れられませんね";
+    else if(result.reason === "milestone" && state.checked >= 100 && state.checked%100 === 0)
+        line = state.checked + "匹、まだ嬉しいです";
+    else if(result.reason === "multi_catch" && this.lastMultiCatch?.size >= 5)
+        line = "あの" + this.lastMultiCatch.size + "連、すごかったですね";
+    if(line && line.length <= 18) state.highlight = {line,at:Date.now()};
+}
+
+canChat(){
+    return !document.hidden && !this.milestones.returnMode &&
+        !!document.querySelector("#soloCounterScreen.active") &&
+        !document.querySelector(".modal.active, .ac-solo-modal.active, #soloGraphModal:not(.hidden), #helpModal.show");
+}
+
+// 大切な節目・連掛けと最初の一匹は、雑談の制限より優先する。
+hasRoomForChat(now, flow = this.fishingFlow(now)){
+    const recent = (this.milestones.spoken || []).filter(t=>now-t < partnerTiming.recent);
+    const busy = Math.min(1,flow.halfHour/80);
+    const gap = partnerTiming.ordinary + busy*60000 + Math.max(0,recent.length-2)*45000;
+    return recent.length < 5 && now-this.lastMessageTime >= gap;
+}
+
+waitingDue(now){
+    const anchor = Math.max(this.lastCatchTime, this.lastMessageTime);
+    if(this.waitAnchor !== anchor){
+        this.waitAnchor = anchor;
+        const minutes = (anchor - this.lastCatchTime) / 60000;
+        const [min,max] = minutes >= 30 ? [10,15] : minutes >= 20 ? [7,10] :
+            minutes >= 10 ? [5,7] : minutes >= 3 ? [3,5] : [2,3];
+        const factor = this.habits?.long && minutes >= 10 ? 1.1 : 1;
+        this.waitUntil = anchor + (min + Math.random()*(max-min))*60000*factor;
+    }
+    // 釣果のたびに短い待機間隔に戻っても、雑談が集中しないようにする。
+    if(now < this.waitUntil) return false;
+    if(this.totalCount === 0) return true;
+    const flow = this.fishingFlow(now);
+    // 定期的に釣れている間は、通常のヒット間隔を「待ち」とみなさない。
+    if(flow.halfHour >= 4 && now-this.lastCatchTime < 5*60000) return false;
+    const idleGap = partnerTiming.idleGap + Math.max(0,4-flow.halfHour)*120000;
+    if(this.milestones.lastIdle && now-this.milestones.lastIdle < idleGap) return false;
+    return this.hasRoomForChat(now,flow);
+}
+
 getWaitingMessage(){
+    const minutes = (Date.now() - this.lastCatchTime) / 60000;
+    const state = this.milestones;
+    const elapsed = state.startedAt == null ? 0 : (Date.now()-state.startedAt)/60000;
+    const hour = new Date().getHours();
+    const period = hour < 5 ? null : hour < 9 ? "朝の空気、いいですね" :
+        hour < 12 ? "午前の釣り、楽しみましょう" :
+        hour < 13 ? "お昼ですね。ひと息つきますか？" :
+        hour < 17 ? "午後ものんびりいきましょう" :
+        hour < 19 ? "もう夕方ですね" : null;
+    const event = state.highlight;
+    if(event && Date.now()-event.at >= partnerTiming.highlightMin){
+        delete state.highlight;
+        this.saveMilestones();
+        if(Date.now()-event.at <= partnerTiming.highlightMax && typeof event.line === "string" &&
+           !this.isRepeatedMessage(event.line) && !state.recalledHighlights?.includes(event.line)){
+            (state.recalledHighlights ||= []).push(event.line);
+            return event.line;
+        }
+    }
+    const used = state.timeLines ||= [];
+    const line = elapsed >= 180 && !used.includes("3h") ? ["3h","もう一緒に3時間ですね"] :
+        elapsed >= 120 && elapsed < 180 && !used.includes("2h") ? ["2h","気づけばもう2時間ですね"] :
+        elapsed >= 2 && period && !used.includes(period) && Math.random()>0.6 ? [period,period] : null;
+    if(line){
+        used.push(line[0]);
+        this.saveMilestones();
+        return line[1];
+    }
+    const personal = !state.spokeBest && this.personalBest(this.totalCount);
+    if(personal && personal.length <= 18 && !this.isRepeatedMessage(personal)){
+        state.spokeBest = true;
+        return personal;
+    }
+    const previous = this.previousHourLine();
+    if(previous && !this.isRepeatedTopic(previous) && Math.random()<0.2){
+        state.compared = true;
+        this.saveMilestones();
+        return previous;
+    }
+    if(!state.personal && minutes >= 3 && Math.random()<0.12){
+        const line = hour>=5 && hour<9 ? "朝の釣り、好きなんです" :
+            this.multiCatchStats().today >= 2 ? "私、次の連掛けも楽しみです" :
+            "私、この静けさも好きです";
+        if(!this.isRepeatedTopic(line) && !this.isRepeatedMessage(line)){
+            state.personal = true;
+            this.saveMilestones();
+            return line;
+        }
+    }
+    if(minutes >= 5){
+        const memory = this.sharedMemory();
+        if(memory) return memory;
+    }
+    const lines = minutes >= 30
+        ? ["温かいものが恋しいですね", "一緒にひと息つきましょう", "のんびりお付き合いしますよ"]
+        : minutes >= 20
+        ? ["こんな日もありますよね", "ゆっくりいきましょうね", "私もここで待っています"]
+        : minutes >= 10
+        ? ["群れが戻ってきますように", "そろそろ来てほしいですね", "穂先が気になりますね"]
+        : minutes >= 3
+        ? ["次の一匹が楽しみですね", "静かな時間ですね", "私はこの時間も好きです"]
+        : [];
+    const fresh = lines.filter(text => !this.isRepeatedMessage(text) && !this.isRepeatedTopic(text));
+    if(fresh.length) return this.randomChoice(fresh);
     const history = this.tripMemory.history || [];
     // 同じ待ち時間の途中で、同じ出来事を何度も持ち出さない。
     if(!this.afterLongSilence){
@@ -941,15 +2174,17 @@ getWaitingMessage(){
         const last = history[history.length - 1];
         let message;
         if(last && last.interval >= 180 && history.length > 1){
-            message = "さっきも、じっくり待った後に来ましたね";
+            message = "さっきも待った後に来ましたね";
         }else if(history.length >= 3 && this.analyze().streak){
             message = "さっきは立て続けに来ましたね";
         }else if(this.totalCount === 1){
-            message = "次は二匹目ですね。のんびり待ちましょう";
+            message = "二匹目、のんびり待ちましょう";
         }
         if(message && !this.isRepeatedMessage(message)) return message;
     }
-    return this.getMessage("long_silence");
+    const fallback = this.getMessage("long_silence");
+    if(!fallback || this.isRepeatedMessage(fallback) || this.isRepeatedTopic(fallback)) return null;
+    return fallback;
 }
 
 // 話したい気持ち
@@ -1482,8 +2717,8 @@ canSpeakNaturally(){
 
 think() {
 
-
     const now = Date.now();
+    this.settleEmotions(now);
 
 this.updateFocus();
 
@@ -1576,38 +2811,10 @@ if(silence > 60){
 }
 
 // =========================
-// 長時間静かな時
-// =========================
-
-if(silence > 180){
-
-    this.state.concern += 0.5;
-
+// 心配度は settleEmotions() で経過時間から求める。
+if(silence >= 600 && !document.hidden && document.querySelector("#soloCounterScreen.active")){
+    this.growBond("waiting");
 }
-
-
-// =========================
-// 待つ時間で落ち着く
-// =========================
-
-if(silence < 30){
-
-    this.state.concern -= 1;
-
-}
-
-
-// 範囲調整
-
-this.state.concern =
-    Math.min(
-        Math.max(
-            this.state.concern,
-            0
-        ),
-        100
-    );
-
 
 // 長時間停止でテンション低下
 
@@ -2325,14 +3532,6 @@ for(const candidate of candidates){
 
 }
 
-console.log(
-    "候補一覧",
-    candidates.map(c => ({
-        reason: c.reason,
-        priority: c.priority,
-        message: c.message
-    }))
-);
 
     const best =
     this.selectBestCandidate(
@@ -2346,28 +3545,6 @@ console.log(
 // デバッグログ
 // =========================
 
-console.log(
-    "desireToTalk:",
-    desireToTalk,
-
-    "speakDesire:",
-    speakDesire,
-
-    "reason:",
-    best?.reason,
-
-    "候補数:",
-    candidates.length,
-
-    "Focus:",
-    this.focus.topic,
-
-    "thought:",
-    this.thought.level,
-
-    "fatigue:",
-    this.speechControl.fatigue
-);
 
 // =========================
 // 長く考えていた事は
@@ -2403,19 +3580,10 @@ const selected = best;
             speakDesire < 20
         ){
 
-console.log(
-    "think終了",
-    result
-);
 
             return result;
         }
 
-console.log(
-    "selected!",
-    selected.reason,
-    speakDesire
-);
 
         result = {
 
@@ -2506,7 +3674,7 @@ happiness_high:[
 
 "この瞬間を一緒に見られて嬉しいです",
 
-"今日はいろいろな変化があって楽しいですね",
+"今日は変化があって楽しいですね",
 
 "一匹一匹の出会いが印象に残りますね",
 
@@ -2534,7 +3702,7 @@ trust_high:[
 
     "釣り方の特徴が少し分かってきました",
 
-    "これまでの時間が少しずつ積み重なっていますね"
+    "一緒に過ごす時間も増えましたね"
 
 ],
 
@@ -2566,7 +3734,7 @@ style_active:[
 
     "流れを掴むのが上手ですね",
 
-    "良いタイミングをしっかり拾えていますね",
+    "タイミングが絶妙ですね",
 
     "チャンスへの反応が早いですね"
 
@@ -2586,9 +3754,9 @@ style_patient:[
 
 style_balanced:[
 
-    "状況を見ながら変えられるのが強みですね",
+    "切り替えが上手ですね",
 
-    "流れにも静かな時間にも対応できていますね",
+    "流れに合わせるのが上手ですね",
 
     "安定した釣り運びですね"
 
@@ -2625,7 +3793,7 @@ long_silence:[
 
     "穂先がちょんと動くの、楽しみですね",
 
-    "少し肩の力を抜いて、ひと息つきましょう"
+    "肩の力を抜いて、ひと息つきましょう"
 
 ],
 
@@ -2658,9 +3826,9 @@ memory_compare:[
     
     "前回の経験が活きていますね",
 
-    "以前より釣りのリズムが自然になっていますね",
+    "以前よりリズムが自然ですね",
 
-    "これまでの釣りの時間が少しずつ形になっていますね"
+    "釣りの経験が生きていますね"
 
 ],
 
@@ -2701,7 +3869,7 @@ excitement_high:[
 
         "焦らず次の一匹を待ちましょう",
 
-        "こういう時間も釣りの大切なところですね",
+        "待つ時間も釣りの楽しみですね",
 
         "ゆっくり流れを待ちましょう"
 
@@ -2753,7 +3921,7 @@ today_slow:[
 
 mixed_good:[
 
-    "今日はゆっくりですが前回より良い流れですね",
+    "ゆっくりでも前回より良い流れですね",
 
     "今は静かですが順調ですよ",
 
@@ -2769,7 +3937,7 @@ memory:[
 
     "前にもこんな流れの日がありましたね",
 
-    "以前も似たようなペースの日がありましたね",
+    "以前もこんなペースでしたね",
 
     "今日は前回の釣りを少し思い出しますね",
 
@@ -2862,6 +4030,10 @@ analyze(){
 
 
 
+        // 左右が交互でも同じ連掛けの2匹を別のヒットとして扱わない。
+        const groups = last3.map(item => item.group || item);
+        if(new Set(groups).size < 3) return result;
+
         // 30秒以内で3匹
         if(
             interval1 < 30 &&
@@ -2887,54 +4059,38 @@ analyze(){
 // 今日の釣行分析
 // =========================
 
-analyzeToday(){
-
-    const events =
-        this.tripMemory.events;
-
-    if(events.length < 5){
-
-        return null;
-
+// ホーム滞在を除いた釣行時間で比較。連掛けは匹数にかかわらず1ヒット。
+fishingFlow(now = Date.now()){
+    const {hits = [], startedAt, hitOffset = 0} = this.milestones;
+    const elapsed = Math.max(0,now-(startedAt ?? now));
+    const windowMs = partnerTiming.window;
+    let recent = 0, previous = 0, halfHour = 0;
+    for(let i=hits.length-1; i>=0; i--){
+        const age = elapsed-hits[i][0];
+        if(age >= partnerTiming.recent) break;
+        halfHour++;
+        if(age < windowMs) recent++;
+        else if(age < windowMs*2) previous++;
     }
-
-    const first =
-        events[0];
-
-    const last =
-        events[
-            events.length - 1
-        ];
-
-    const increase =
-        last.count - first.count;
-
-let pace = "normal";
-
-if(increase >= 50){
-
-    pace = "good";
-
-}
-else if(increase <= 10){
-
-    pace = "slow";
-
+    let trend = "unknown";
+    if(elapsed-hitOffset >= windowMs*2){
+        if(!recent) trend = "quiet";
+        else if(!previous && recent >= 2) trend = hits.length > recent ? "return" : "rise";
+        else if(recent >= previous*1.6 && recent-previous >= 3) trend = "rise";
+        else if(previous >= recent*1.6 && previous-recent >= 3) trend = "slow";
+        else if(Math.min(previous,recent)>=2 &&
+                Math.abs(previous-recent) <= Math.max(1,previous*0.25)) trend = "steady";
+    }
+    return {trend, recent, previous, halfHour};
 }
 
-return{
-
-    totalIncrease:increase,
-
-    totalEvents:events.length,
-
-    pace:pace
-
-};
-
-
+analyzeToday(){
+    const {trend} = this.fishingFlow();
+    if(trend === "unknown") return null;
+    const pace = trend === "steady" ? "good" :
+        trend === "quiet" || trend === "slow" ? "slow" : "normal";
+    return {pace};
 }
-
 
 getEmotionMessage(){
 
@@ -3090,11 +4246,11 @@ if(
         const additions = {
             "少し静かな時間ですね": "少し静かですね。一緒に待ちましょう",
             "次の一匹をゆっくり待ちましょう": "次の一匹、一緒にのんびり待ちましょう",
-            "良いペースが続いていますね": "いいペースですね。私も楽しくなってきました",
+            "良いペースが続いていますね": "このペース、私も楽しいです",
             "この一匹、嬉しいですね。": "この一匹、私も嬉しいです！",
             "待った甲斐がありましたね。": "一緒に待った甲斐がありましたね！",
             "新しい記録になりましたね": "新記録ですね！私も嬉しいです",
-            "今日はどんな一日になるか楽しみですね": "今日はどんな一日になるか、私も楽しみです",
+            "今日はどんな一日になるか楽しみですね": "今日の釣り、私も楽しみです",
             "新しい思い出を作っていきましょう": "一緒にいい思い出を作りましょう"
         };
 
@@ -3190,7 +4346,7 @@ case 1:
 // Lv2
 case 2:
 
-            if(this.getDisplayWidth(message + "。") > 44){
+            if(this.getDisplayWidth(message + "。") > 36){
                 return message;
             }
 
@@ -3201,18 +4357,16 @@ case 2:
 
 // Lv3
 case 3:
-
-if(
-    traits.warmth >= 60 &&
-    /^(良い流れができていますね|今日は良い展開ですね|この流れ、心地いいですね)$/.test(message) &&
-    Math.random() < 0.35
-){
-
-    message +=
-        "。楽しみましょう";
-
-}
-
+    if(traits.warmth >= 60){
+        const phrases = {
+            "良い流れができていますね": "この流れを楽しみましょう",
+            "今日は良い展開ですね": "今日はいい展開で楽しいですね",
+            "この流れ、心地いいですね": "心地いい流れを楽しみましょう"
+        };
+        if(Object.prototype.hasOwnProperty.call(phrases, message) && Math.random() < 0.35){
+            return phrases[message];
+        }
+    }
     return message;
 
 
@@ -3221,7 +4375,7 @@ case 4:
 
 
     if(message === "今日は新しい思い出になりそうですね"){
-        message = "なんだか今日は、いい思い出になりそうですね";
+        message = "今日はいい思い出になりそうです";
     }
 
     return message;
@@ -3229,18 +4383,16 @@ case 4:
 
 // Lv5
 case 5:
-
-    if(
-        traits.warmth >= 100 &&
-        /^(前の記録を超えましたね|新しい記録になりましたね|この一匹は特別ですね)$/.test(message) &&
-        Math.random() < 0.25
-    ){
-
-        message +=
-            "。私も嬉しいです";
-
+    if(traits.warmth >= 100){
+        const phrases = {
+            "前の記録を超えましたね": "記録更新、私も嬉しいです！",
+            "新しい記録になりましたね": "新記録、一緒に喜びましょう！",
+            "この一匹は特別ですね": "私にとっても特別な一匹です"
+        };
+        if(Object.prototype.hasOwnProperty.call(phrases, message) && Math.random() < 0.25){
+            return phrases[message];
+        }
     }
-
     return message;
 
 
@@ -3263,14 +4415,7 @@ updatePersonality(){
         this.personalityMemory.experience;
 
 
-    // 親密度
-
-    this.personalityMemory.closeness =
-        Math.min(
-            100,
-            Math.floor(exp / 5)
-        );
-
+    // 親密度は一緒に過ごした時間や会話で加算し、経験値で上書きしない。
 
     // 性格ランク
 
@@ -3309,54 +4454,11 @@ updatePersonality(){
 // =========================
 
 getPartnerEmotionMessage(){
-
-
-    // 嬉しい
-
-    if(
-        this.state.happiness >= 70
-    ){
-
-        return this.getMessage(
-            "happiness_high"
-        );
-
-    }
-
-
-
-    // 心配
-
-    if(
-        this.state.concern >= 50
-    ){
-
-        return this.getMessage(
-            "concern_high"
-        );
-
-    }
-
-
-
-    // 信頼
-
-    if(
-        this.state.trust >= 70
-    ){
-
-        return this.getMessage(
-            "trust_high"
-        );
-
-    }
-
-
-
+    if(this.state.concern >= 50) return this.getMessage("concern_high");
+    if(this.state.happiness >= 70) return this.getMessage("happiness_high");
+    if(this.state.trust >= 70) return this.getMessage("trust_high");
     return null;
-
 }
-
 
 // =========================
 // ユーザー理解による発言
@@ -3378,6 +4480,9 @@ getFishingStyleMessage(){
         this.personalityMemory.fishingStyle;
 
 
+if(this.habits?.steady && style === "balanced" && this.totalCount >= 5 && Math.random()<0.3){
+    return "今日も一匹ずつ、順調ですね";
+}
 if(style === "fast"){
 
     return this.getMessage(
@@ -3658,111 +4763,27 @@ getDisplayWidth(text){
 // =========================
 
 analyzeFishingStyle(){
-
-
-    const history =
-        this.memory.catchHistory;
-
-
-    if(history.length < 5){
-
+    const state = this.milestones;
+    const m = this.personalityMemory;
+    const hits = state.hits || [];
+    if(hits.length < 5){
+        if(state.styleBefore) Object.assign(m,state.styleBefore);
         return;
-
     }
-
-
-
-    let fast = 0;
-
-    let slow = 0;
-
-
-
-    for(const item of history){
-
-
-        const interval =
-            Number(item.interval);
-
-
-
-        // 30秒以内の連続ヒット
-
-        if(interval < 30){
-
-            fast++;
-
-        }
-
-
-
-        // 5分以上待ち
-
-        if(interval > 300){
-
-            slow++;
-
-        }
-
-
+    state.styleBefore ||= {
+        fishingStyle:m.fishingStyle, fastCatchCount:m.fastCatchCount, patienceCount:m.patienceCount
+    };
+    let fast = 0, slow = 0, previous = state.hitOffset || 0;
+    for(const [at] of hits){
+        const interval = at-previous;
+        if(interval < 30000) fast++;
+        if(interval > 300000) slow++;
+        previous = at;
     }
-
-
-
-    this.personalityMemory.fastCatchCount = fast;
-
-this.personalityMemory.patienceCount = slow;
-
-
-
-    // -------------------------
-    // スタイル判定
-    // -------------------------
-
-    if(
-        this.personalityMemory.fastCatchCount >
-        this.personalityMemory.patienceCount * 2
-    ){
-
-        this.personalityMemory.fishingStyle =
-    "fast";
-
-
-    }
-    else if(
-        this.personalityMemory.patienceCount >
-        this.personalityMemory.fastCatchCount * 2
-    ){
-
-        this.personalityMemory.fishingStyle =
-            "patient";
-
-
-    }
-    else{
-
-        this.personalityMemory.fishingStyle =
-            "balanced";
-
-    }
-
-
-this.getFishingStyle();
-
-this.savePersonalityMemory();
-
-localStorage.setItem(
-
-    "partnerMindConversation",
-
-    JSON.stringify(
-        this.conversationMemory
-    )
-
-);
-
+    m.fastCatchCount = fast;
+    m.patienceCount = slow;
+    this.getFishingStyle();
 }
-
 
 isRepeatedMessage(message){
 
@@ -4251,10 +5272,6 @@ const selected =
     );
 
 
-console.log(
-    "選択候補:",
-    selected
-);
 
 
 return this.finalThinking(
@@ -4353,6 +5370,15 @@ getMessageTopic(message){
     }
 
 
+    // 「時間」だけでは待機・回想・ペースを区別できないため意図を先に判定。
+    if(/前回|去年|以前|あの日|思い出|覚えて/.test(message)) return "memory";
+    if(/ほっと|ひと安心|待った甲斐/.test(message)) return "relief";
+    if(/すごい|さすが|上手|お見事|順調|いいペース|良いペース|いい流れ|良い流れ|好調|調子が良/.test(message)) return "praise";
+    if(/感激|感動|びっくり|驚き/.test(message)) return "wonder";
+    if(/嬉し|うれし|やりました/.test(message)) return "joy";
+    if(/楽しみ|期待|来そう|そろそろ|来てほしい/.test(message)) return "hope";
+    if(/ひと息|休憩|ゆっくり|のんびり|お疲れ/.test(message)) return "care";
+    if(/私は|私も|好き|一緒/.test(message)) return "together";
     const topics = {
 
 
@@ -4361,8 +5387,7 @@ getMessageTopic(message){
             "ペース",
             "テンポ",
             "リズム",
-            "調子",
-            "時間"
+            "調子"
         ],
 
 
@@ -4451,6 +5476,9 @@ getReasonTopic(reason){
     const table={
 
         streak:"flow",
+        multi_catch:"skill",
+        milestone:"memory",
+        goal:"flow",
 
         today_good:"flow",
 
@@ -4751,10 +5779,38 @@ loadPastTrips(){
             byId.set(record.id, {
                 id:record.id,
                 date:record.date,
-                endCount:record.total
+                endCount:record.total,
+                hourly:record.hourly?.total
             });
         }
-        this.pastTrips = Array.from(byId.values()).slice(-10);
+        this.tripMemory.recordGoal = null;
+        this.savedTrips = Array.from(byId.values());
+        // 前回とは当日を除く直近の釣行日。途中保存は日別の最高値にまとめる。
+        const today = getSoloLocalDate(new Date());
+        const days = new Map();
+        for(const trip of this.savedTrips){
+            if(!/^\d{4}-\d{2}-\d{2}$/.test(trip.date) || trip.date >= today ||
+               !Number.isFinite(Date.parse(trip.date))) continue;
+            if(!days.has(trip.date) || days.get(trip.date).endCount <= trip.endCount){
+                days.set(trip.date,trip);
+            }
+        }
+        this.pastTrips = [...days.keys()].sort().slice(-10).map(day=>days.get(day));
+        const counts = [...days.values()].map(trip=>trip.endCount);
+        const season = this.seasonOf(today);
+        const seasonTotals = [...days.values()].filter(t=>this.seasonOf(t.date) === season);
+        const hourlyBest = this.savedTrips.reduce((best,t)=>{
+            if(t.date >= today || !days.has(t.date) || !this.hasHourlyTotals(t)) return best;
+            return Math.max(best,...t.hourly);
+        },0);
+        this.dailyReports = {
+            dates:[...days.keys()],
+            hourlyBest,
+            seasonBest:seasonTotals.reduce((best,t)=>Math.max(best,t.endCount),0),
+            past: counts.reduce((sum,n)=>sum+n,0),
+            hundredDays: counts.filter(n=>n>=100).length
+        };
+        this.updateFishingHabits();
         // 更新前の比較結果を、次のタップで話さないようにする。
         if(["difference", "previous_trip", "past_compare", "memory", "mixed", "record_break"]
             .includes(this.tripMemory.pendingSpeech?.reason)){
@@ -4781,11 +5837,11 @@ savePastTrips(){
 
 }
 
-getPastAverage(){
+getPastAverage(trips = this.pastTrips){
 
 
     if(
-        this.pastTrips.length === 0
+        trips.length === 0
     ){
 
         return null;
@@ -4797,7 +5853,7 @@ getPastAverage(){
     let total = 0;
 
 
-    for(const trip of this.pastTrips){
+    for(const trip of trips){
 
         total += trip.endCount;
 
@@ -4806,7 +5862,7 @@ getPastAverage(){
 
 
     return Math.floor(
-        total / this.pastTrips.length
+        total / trips.length
     );
 
 
@@ -4816,7 +5872,7 @@ getPastBest(){
 
 
     if(
-        this.pastTrips.length === 0
+        this.savedTrips.length === 0
     ){
 
         return null;
@@ -4829,7 +5885,7 @@ getPastBest(){
 
 
 
-    for(const trip of this.pastTrips){
+    for(const trip of this.savedTrips){
 
 
         if(
@@ -4965,6 +6021,34 @@ compareWithPast(){
 // =========================
 // 過去釣行メッセージ生成
 // =========================
+
+// 判定には保存済みの時間別集計だけを使う。0匹や集計不一致から時間を推測しない。
+hasHourlyTotals({hourly,endCount}){
+    return endCount > 0 && Array.isArray(hourly) && hourly.length === 24 &&
+        hourly.every(n=>Number.isSafeInteger(n) && n>=0) &&
+        hourly.reduce((sum,n)=>sum+n,0) === endCount;
+}
+
+updateFishingHabits(){
+    const days = this.pastTrips.filter(trip=>this.hasHourlyTotals(trip));
+    const often = test => days.length >= 3 && days.filter(test).length*3 >= days.length*2;
+    this.habits = {
+        morning:often(t=>t.hourly.slice(0,9).some(Boolean)),
+        long:often(t=>t.hourly.filter(Boolean).length >= 4),
+        steady:often(t=>t.hourly.some((n,i,a)=>n && a[i+1] && a[i+2])),
+        previous:days.length && days[days.length-1] === this.getLastTrip() ? days[days.length-1].hourly : null
+    };
+}
+
+previousHourLine(){
+    const hours = this.habits?.previous;
+    const hour = new Date().getHours();
+    if(!hours || !hours[hour] || this.milestones.compared) return null;
+    // 1時間単位のデータから達成時刻の前後を断定しない。
+    return hours.indexOf(Math.max(...hours)) === hour && hours.filter(Boolean).length >= 2
+        ? "前回はこの時間帯が一番でしたね"
+        : "前回もこの時間に釣れましたね";
+}
 
 getPastTripMessage(){
 
@@ -5246,7 +6330,7 @@ generateRecallThought(){
 
     memories.push(
 
-        "前にも似たような流れの日がありましたね"
+        "前にもこんな流れがありましたね"
 
     );
 
@@ -5321,99 +6405,14 @@ return null;
 // =========================
 
 generateExperienceRecall(){
-
-    if(
-        !this.tripMemory ||
-        !this.tripMemory.events ||
-        this.tripMemory.events.length < 5
-    ){
-
-        return null;
-
-    }
-
-
-    const recent =
-        this.tripMemory.events.slice(-10);
-
-
-    const first =
-        recent[0];
-
-
-    const last =
-        recent[
-            recent.length - 1
-        ];
-
-
-    const diff =
-        last.count -
-        first.count;
-
-
-
-    let candidates = [];
-
-
-    // =========================
-    // 過去に伸びた流れ
-    // 現在の好調とは断定しない
-    // =========================
-
-    if(diff >= 5){
-
-        candidates = [
-
-            "途中で流れが変わった時間がありましたね",
-
-            "あの時間帯は少し動きがありましたね",
-
-            "途中から釣れ方が変わったのを覚えています",
-
-            "あの時は少しずつ数が伸びていきましたね",
-
-            "途中で雰囲気が変わった時間がありましたね"
-
-        ];
-
-    }
-
-
-    // =========================
-    // 静かな流れ
-    // =========================
-
-    else if(diff <= 0){
-
-        candidates = [
-
-            "こういう静かな時間も覚えています",
-
-            "待つ時間も釣りの一部ですね",
-
-            "こういう時間のあとに動き出す日もありましたね",
-
-            "静かな時間にも意味があるのかもしれませんね",
-
-            "焦らず待っていた時間もありましたね"
-
-        ];
-
-    }
-
-
-    if(candidates.length === 0){
-
-        return null;
-
-    }
-
-
-
-    // =========================
-    // 最近発言した内容を除外
-    // =========================
+    const {trend} = this.fishingFlow();
+    const candidates = {
+        rise:["おっ、ペースが上がりましたね","さっきより賑やかですね"],
+        return:["また動き始めましたね","静かな時間のあとに来ましたね"],
+        steady:["いいペースが続いていますね","一匹ずつ、安定していますね"],
+        slow:["少し間が空いてきましたね"]
+    }[trend];
+    if(!candidates) return null;
 
     const recentSpeak =
         this.speakHistory
@@ -5615,7 +6614,7 @@ getMemoryMessage(){
 
 
     const average =
-        this.getPastAverage();
+        this.getPastAverage(trips);
 
 
 
@@ -5669,15 +6668,15 @@ getPastMemoryMessage(type){
 
         better:[
 
-            "前回までのペースを越えていますね。今日は良い流れです",
+            "前回を上回るペースですね",
 
             "最近の中でも良い展開ですね",
 
-            "これまでの釣りを見ても、今日は良い流れですね",
+            "今日はいつもより良い流れですね",
 
-            "いつものペースより少し上を走っていますね",
+            "いつもより少し速いペースですね",
 
-            "過去の釣りを見ても、今日は特別な流れですね"
+            "今日の流れは格別ですね"
 
         ],
 
@@ -5685,15 +6684,15 @@ getPastMemoryMessage(type){
 
         worse:[
 
-            "今日は少しゆっくりですね。でもこういう日もありますよ",
+            "のんびり待つ日もいいですね",
 
-            "前回より静かな流れですね。焦らずいきましょう",
+            "前回より静かでも大丈夫ですよ",
 
-            "こんな日もありますね。一匹が流れを変えるかもしれません",
+            "次の一匹で流れが変わるかも",
 
-            "今日はじっくり向き合う日かもしれませんね",
+            "今日はじっくりいきましょう",
 
-            "過去にもこういう静かな日はありましたね"
+            "前にもこんな静かな日がありましたね"
 
         ]
 
@@ -5775,17 +6774,12 @@ return "前回の良い流れを思い出しますね。";
 }
 
 savePersonalityMemory(){
-
-
-    localStorage.setItem(
-
-        "partnerMindMemory",
-
-        JSON.stringify(
-            this.personalityMemory
-        )
-
-    );
+    this.personalityMemory.trust = this.state.trust;
+    try{
+        localStorage.setItem("partnerMindMemory", JSON.stringify(this.personalityMemory));
+    }catch(error){
+        console.warn("相棒の成長を保存できませんでした", error);
+    }
 
 
 }
@@ -5926,16 +6920,7 @@ startThinking(){
         // カウンター画面確認
         // =========================
 
-        const counterScreen =
-            document.getElementById(
-                "soloCounterScreen"
-            );
-
-
-        if(
-            !counterScreen ||
-            !counterScreen.classList.contains("active")
-        ){
+        if(!this.canChat() || this.catchBatches.left || this.catchBatches.right){
 
             setTimeout(
                 loop,
@@ -5953,21 +6938,22 @@ startThinking(){
 
             const thought = this.think();
             const now = Date.now();
-            const waiting = now - this.lastCatchTime >= 90000;
-            const interval = this.lastReason === "long_silence" ? 120000 : 90000;
-
             // 釣果が途切れた時だけ、次のタップを待たずに声をかける。
-            if(waiting && !document.hidden && now - this.lastMessageTime >= interval){
+            if(this.waitingDue(now)){
                 this.tripMemory.pendingSpeech = null;
-                this.speak({
-                    speak:true,
-                    reason:"long_silence",
-                    message:this.getWaitingMessage()
-                });
-                this.afterLongSilence = true;
+                const message = this.getWaitingMessage();
+                if(message){
+                    this.milestones.lastIdle = now;
+                    this.speak({speak:true, reason:"long_silence", message});
+                    this.saveMilestones();
+                    this.afterLongSilence = true;
+                }else{
+                    // 話題がなければ次の思考ループごとに再抽選しない。
+                    this.waitUntil = now + partnerTiming.retry;
+                }
             }else if(thought?.speak && thought.message){
                 // 通常の話題はこれまでどおりカウント時に表示する。
-                this.tripMemory.pendingSpeech = thought;
+                this.tripMemory.pendingSpeech = {...thought, queuedAt:now};
             }
 
 
@@ -6006,18 +6992,24 @@ startThinking(){
 // Ver2.52
 // =========================
 
-startMessage(){
+startMessage(reunion){
+    if(reunion) return { speak:true, reason:"start", message:reunion };
+    const hour = new Date().getHours();
+    if(this.habits?.morning && hour>=5 && hour<9 && Math.random()<0.35){
+        return {speak:true,reason:"start",message:"今日も朝から一緒ですね！"};
+    }
 
 
     const messages = [
 
+        "私も楽しみにしていました",
         "今日も一緒に楽しみましょうね",
 
         "今日はどんな一日になるか楽しみですね",
 
-        "準備できました。ゆっくり楽しんでいきましょう",
+        "準備万端、のんびり楽しみましょう",
 
-        "今日の一匹との出会いを楽しみにしています",
+        "今日の一匹が楽しみです",
 
         "新しい思い出を作っていきましょう"
 
@@ -6077,15 +7069,17 @@ speak(result){
 
     }
 
-    console.log(
-        "PartnerMind 発言:",
-        result.message
-    );
 
 // =========================
 // 発言を記憶
 // =========================
 
+if(result.reason !== "start"){
+    const spoken = this.milestones.spoken ||= [];
+    spoken.push(Date.now());
+    if(spoken.length > 5) spoken.shift();
+}
+this.rememberHighlight(result);
 this.rememberSpeak(result.message, result.reason);
 
 // =========================
@@ -6101,9 +7095,7 @@ if(
 
     this.personalityMemory.totalTalk++;
 
-    this.personalityMemory.experience++;
-
-    this.updatePersonality();
+    this.addExperience(result.reason === "long_silence" ? 0.1 : 0.2);
 
 }
 
@@ -6201,6 +7193,7 @@ if(
 ){
 
     closenessGain = 0.3;
+    this.growBond("record");
 
 }
 
@@ -6299,6 +7292,7 @@ if(
     result.reason === "record_break"
 ){
 
+    this.tripMemory.recordGoal = null;
     this.tripMemory.recordAnnounced = true;
 
     this.personalityMemory.recordAnnounced = true;
@@ -6319,14 +7313,8 @@ const topic =
 
 if(topic !== "other"){
 
-    if(
-    !this.topicMemory.includes(topic)
-){
-
+    // 同じ話題も直近の発言順に積む。
     this.topicMemory.push(topic);
-
-}
-
 
 // =========================
 // 最近多い話題を記憶
@@ -6382,23 +7370,145 @@ if(this.topicMemory.length > 5){
 }
 
 
-    // 既存AI表示へ接続
+    PartnerMind.showPartnerMessage(result.message, undefined, true);
+}
 
-    if(typeof showPartnerMessage === "function"){
+// 相棒と送信通知が使う表示欄は1つ。前の発言の予約をすべて解除する。
+static showPartnerMessage(msg, duration, isSpeech = false){
+    const bar = document.querySelector(".info-placeholder-text");
+    if(!bar) return;
 
-        showPartnerMessage(
-            result.message,
-            result.reason === "long_silence" ? 75000 : 4000
-        );
+    const previous = PartnerMind.displayTimers;
+    if(previous){
+        clearTimeout(previous.scroll);
+        clearTimeout(previous.hide);
+        clearTimeout(previous.reset);
+    }
+    const timers = PartnerMind.displayTimers = { isSpeech };
+    const fade = "opacity .5s ease-in-out";
+    bar.style.transition = fade;
+    bar.style.transform = "translateX(0)";
+    bar.classList.remove("show", "scroll-text");
+    bar.textContent = msg;
 
+    const frame = bar.parentElement;
+    const style = getComputedStyle(frame);
+    const width = frame.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const overflow = width > 0 ? Math.max(0, bar.scrollWidth - width) : 0;
+    bar.classList.add("show");
+
+    const delay = 3000;
+    const travel = 8000;
+    const hold = 2000;
+    const visible = duration ?? (overflow ? delay + travel + hold : 8000);
+
+    if(overflow){
+        // 明示的な表示時間がある送信通知も末尾まで見せる。
+        const scrollTime = Math.min(travel, visible - delay - hold);
+        if(scrollTime > 0){
+            timers.scroll = setTimeout(()=>{
+                bar.style.transition = fade + ", transform " + scrollTime + "ms linear";
+                bar.style.transform = "translateX(-" + overflow + "px)";
+            }, delay);
+        }
     }
 
+    if(visible > 0){
+        timers.hide = setTimeout(()=>{
+            bar.classList.remove("show", "scroll-text");
+            if(overflow){
+                timers.reset = setTimeout(()=>{
+                    bar.style.transition = fade;
+                    bar.style.transform = "translateX(0)";
+                }, 500);
+            }
+        }, visible);
+    }
 }
 
 
 }
 
-window.addEventListener("load", () => {
+/*
+    状態保持
+    保存・削除・ダイアログ側との互換用
+*/
+let totalCounts = 0;
+let lastCountTime = Date.now();
+
+
+
+/*
+    カウンターからの加算通知（旧API互換）
+*/
+function updateInfoBar(count, side, sideCount){
+
+    totalCounts = count;
+
+    lastCountTime = Date.now();
+
+
+    window.partnerMind?.observe(count, side, sideCount);
+}
+
+
+
+
+/*
+    初期メッセージ
+    PartnerMind側で管理するため
+    空処理にする
+*/
+function initPartnerMessage(){
+
+    console.log(
+        "初期メッセージはPartnerMind側で管理"
+    );
+
+}
+
+/*
+    再スタート互換
+*/
+function initRestartMessage(){
+
+    initPartnerMessage();
+
+}
+
+
+
+/*
+    保存・削除系互換用
+*/
+function getPartnerState(){
+
+    return {
+
+        totalCounts: totalCounts,
+
+        lastCountTime: lastCountTime
+
+    };
+
+}
+
+
+
+function resetPartnerState(){
+
+    totalCounts = 0;
+
+    lastCountTime = Date.now();
+
+}
+
+
+
+
+
+
+window.addEventListener("DOMContentLoaded", () => {
 
 
 const initialCount =

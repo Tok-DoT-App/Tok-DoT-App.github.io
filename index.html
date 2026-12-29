@@ -1605,6 +1605,10 @@ font-family: 'Alfa Slab One', cursive;
 }
 
 
+.soloCounterWrapper.is-black #dateWeatherContainer {
+    background-color: rgba(255, 255, 255, 0.18);
+}
+
 /* 日時（少し大きく） */
 #safeDateTimeBox {
     font-size: 15px;
@@ -2121,6 +2125,26 @@ font-family: 'Alfa Slab One', cursive;
   display: none;
 }
 
+#confirmDeleteModal label {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  text-align: left;
+  font-size: 14px;
+  cursor: pointer;
+}
+#confirmDeleteModal input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  accent-color: #11675d;
+}
+#confirmDeleteModal label:has(:disabled) { color: #777; cursor: default; }
+#confirmDeleteMessage { white-space: pre-line; margin: 8px 0; font-size: 14px; }
+
 #confirmDeleteModal.active {
   display: flex;
 }
@@ -2264,6 +2288,25 @@ font-family: 'Alfa Slab One', cursive;
 
 /* ============================== グラフモーダル ============================== */
 
+#resetSoloModal .modal-box, #acConfirmModal .ac-solo-modal-content {
+  max-height: 90dvh;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+#resetSoloModal .modal-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+#resetSoloModal .modal-buttons button { margin: 0; }
+#resetSoloModal #soloClearSide {
+  color: #fff;
+  font-weight: bold;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65), 0 0 2px rgba(0, 0, 0, 0.5);
+}
+#soloClearSide.is-empty { opacity: 0.5; }
+
 /* モーダル共通ボタン */
 .modal-buttons button {
   flex: 1;
@@ -2301,11 +2344,12 @@ font-family: 'Alfa Slab One', cursive;
   box-shadow: 0 8px 24px rgba(0,0,0,0.2);
 }
 
-/* ダブルカウンターの確認・通知。共通の情報モーダルはこの画面だけ調整する */
+/* ダブルカウンターの確認・通知。共通の情報モーダルはこの画面と保存完了時に調整する */
 :is(#resetSoloModal, #confirmSaveModal, #confirmDeleteModal, #officialSiteConfirmModal) .modal-box,
 :is(#acConfirmModal, #doubleCounterBackModal) .ac-solo-modal-content,
 #nicknameModal > div,
-body:has(#soloCounterScreen.active) #infoModal .modal-box {
+body:has(#soloCounterScreen.active) #infoModal .modal-box,
+#infoModal.save-success .modal-box {
   box-sizing: border-box;
   width: min(304px, 100% - 32px);
   max-width: 304px;
@@ -2316,20 +2360,28 @@ body:has(#soloCounterScreen.active) #infoModal .modal-box {
   text-wrap: pretty;
 }
 
-body:has(#soloCounterScreen.active) #infoModal .modal-box {
+#resetSoloModal .modal-box,
+#infoModal.save-success .modal-box {
+  width: min(232px, 100% - 32px);
+  padding: 12px;
+}
+
+body:has(#soloCounterScreen.active) #infoModal:not(.save-success) .modal-box {
   width: fit-content;
   min-width: min(232px, 100% - 32px);
   max-width: min(304px, 100% - 32px);
 }
 
 :is(#resetSoloModal, #confirmSaveModal, #confirmDeleteModal, #acConfirmModal, #doubleCounterBackModal, #nicknameModal, #officialSiteConfirmModal) button,
-body:has(#soloCounterScreen.active) #infoModal button {
+body:has(#soloCounterScreen.active) #infoModal button,
+#infoModal.save-success button {
   min-height: 44px;
   margin-block: 4px;
   padding-inline: 6px;
 }
 
 body:has(#soloCounterScreen.active) #infoModal button,
+#infoModal.save-success button,
 #closeNicknameModal {
   max-width: 180px;
   margin-inline: auto;
@@ -2855,6 +2907,29 @@ transform:scaleY(.1);
   font-family: sans-serif;
   font-size: 0.95rem;
 }
+
+#doubleCounterBackModal .ac-solo-modal-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+#doubleCounterBackCancel { grid-column: 1 / -1; }
+#doubleCounterBackModal button {
+  min-height: 44px;
+  min-width: 0;
+  margin: 0;
+}
+#doubleCounterBackModal p { margin: 4px 0; }
+#doubleCounterBackModal .ac-solo-modal-content {
+  width: min(276px, 100% - 32px);
+  padding: 12px;
+  max-height: 90dvh;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+#doubleCounterBackModal [hidden] { display: none; }
+#doubleCounterBackOk, #finishSave { background: #11675d; }
 
 /* ボタングループ */
 .ac-solo-modal-buttons {
@@ -4783,6 +4858,13 @@ iframe {
 /* -------------------------- 誘いの名人ON・OFF CSS -------------------------- */
 
 
+/* 操作ボタンは両端を半円に統一。動的に追加されるインライン指定にも適用 */
+button:not(.tab-btn, :where(#resetRecordFilters), .bait-time-option, .sasoi-info-accordion, .sasoi-score-select-arrow),
+input:is([type="button"], [type="submit"], [type="reset"]),
+.reset-btn, .decrease-btn {
+  border-radius: 9999px !important;
+}
+
 </style>
 </head>
 
@@ -4815,8 +4897,7 @@ iframe {
 <div class="counter-solo-main gradient" id="soloMain"></div>
 <div class="counter-solo-sub">--- <span class="home-tagline"><span>その一瞬を重ねよう。</span></span>---</div>
 
-<button id="soloBtn" class="btn-solo"
-        onclick="enterSoloCounterWithConfirm()">
+<button id="soloBtn" class="btn-solo">
   レッツ フィッシング!!
 </button>
 
@@ -5061,29 +5142,22 @@ iframe {
 
   <div class="ac-solo-modal-content">
 
-    <p>
-      ダブルカウンターを終了して<br>
-      ホーム画面へ戻りますか？
-    </p>
-
-    <div class="ac-solo-modal-buttons">
-
-      <button
-        id="doubleCounterBackCancel"
-        class="ac-solo-btn-cancel"
-        type="button"
-      >
-        キャンセル
-      </button>
-
-      <button
-        id="doubleCounterBackOk"
-        class="ac-solo-btn-ok"
-        type="button"
-      >
-        OK
-      </button>
-
+    <div id="homeChoices">
+      <p>ホーム画面へ戻りますか？</p>
+      <div class="ac-solo-modal-buttons">
+        <button id="doubleCounterBackOk" class="ac-solo-btn-ok" type="button">一時的に戻る</button>
+        <button id="finishTrip" class="ac-solo-btn-ok" type="button">釣り終了</button>
+        <button id="doubleCounterBackCancel" class="ac-solo-btn-cancel" type="button">キャンセル</button>
+      </div>
+    </div>
+    <div id="finishChoices" hidden>
+      <strong id="finishTotal"></strong>
+      <p id="finishLine"></p>
+      <p>釣果レポートを保存しますか？</p>
+      <div class="ac-solo-modal-buttons">
+        <button id="finishSave" class="ac-solo-btn-ok" type="button">保存して戻る</button>
+        <button id="finishSkip" class="ac-solo-btn-cancel" type="button">保存せず戻る</button>
+      </div>
     </div>
 
   </div>
@@ -5392,14 +5466,13 @@ iframe {
 </div>
 
 <!-- ソロカウンターリセット確認モーダル -->
-<div id="resetSoloModal" class="modal">
+<div id="resetSoloModal" class="modal" role="dialog" aria-label="カウントのクリア">
   <div class="modal-box">
-    <p><strong>カウンターをリセットしますか？</strong></p>
-    <p style="font-size:13px">カウンターが0になります</p>
     <div class="modal-buttons">
-  <button class="cancel-btn" onclick="closeResetSoloModal()">キャンセル</button>
-  <button class="ok-btn" onclick="confirmResetSolo()">OK</button>
-</div>
+      <button id="soloClearSide" onclick="confirmResetSolo()"></button>
+      <button id="soloClearBoth" class="ok-btn">オールクリア（AC）</button>
+      <button class="cancel-btn" onclick="closeResetSoloModal()">キャンセル</button>
+    </div>
   </div>
 </div>
 
@@ -5451,7 +5524,7 @@ iframe {
 
       <div class="header-right">
         <button id="saveSoloResult">💾</button>
-        <button id="deleteSoloResult">🗑️</button>
+        <button id="deleteSoloResult" aria-label="レポートを削除">🗑️</button>
         <button id="closeGraphModal">×</button>
       </div>
     </div>
@@ -5492,7 +5565,10 @@ iframe {
 <!-- 保存データ削除 確認モーダル -->
 <div id="confirmDeleteModal" class="modal">
   <div class="modal-box">
-    <p id="confirmDeleteMessage"></p>
+    <strong id="deleteRecordDate"></strong>
+    <label><input type="radio" name="deleteScope" id="deleteSingle" checked>選択したレポートのみ削除</label>
+    <label><input type="radio" name="deleteScope" id="deleteProgress"><span>同日の最終保存以外を削除</span></label>
+    <p id="confirmDeleteMessage" aria-live="polite"></p>
     <div class="modal-buttons">
 <button id="confirmDeleteCancel" class="btn-cancel">キャンセル</button>
 <button id="confirmDeleteOk" class="btn-danger">削除</button>
@@ -5524,10 +5600,10 @@ iframe {
 <!-- AC確認カスタムモーダル -->
 <div id="acConfirmModal" class="ac-solo-modal">
   <div class="ac-solo-modal-content">
-    <p>前回のカウント情報が残っています。<br>オールクリアしますか？</p>
+    <p><strong>オールクリアしますか？</strong></p>
     <div class="ac-solo-modal-buttons">
       <button id="acConfirmCancel" class="ac-solo-btn-cancel">キャンセル</button>
-      <button id="acConfirmOk" class="ac-solo-btn-ok">OK</button>
+      <button id="acConfirmOk" class="ac-solo-btn-ok">クリアする</button>
       
     </div>
   </div>
@@ -6266,46 +6342,56 @@ QRコードの生成・読み取りなどに使用するプログラムライブ
     左右の合計数が表示されます。
   </p>
 
-  <p>
-    また、各穴釣りカウンター上部では、
-    それぞれ独立して次の操作が行えます。
-  </p>
-
+  <p>左右のカウンターの上にあるボタンで、カウントを訂正できます。</p>
   <ul>
-    <li>Cボタン … カウントをクリア</li>
-    <li>▼ボタン … 1つ減算</li>
+    <li>▼ボタン … 押した側のカウントを1匹減らします。</li>
+    <li>Cボタン … 押した側だけをクリアするか、左右両方をクリアするかを選べます。</li>
   </ul>
 
- <h4 class="accordion-toggle nested">
-  ※Cボタン使用時のご注意
-</h4>
+  <h4 class="accordion-toggle nested">カウントのクリアについて</h4>
+  <div class="accordion-content nested">
+    <p>
+      <strong>左だけクリア／右だけクリア</strong><br>
+      左のCで「左だけクリア」、右のCで「右だけクリア」を選べます。
+      選んだ側のカウントと今日の時間別の釣果、連掛け記録が消えます。
+      反対側の記録は残り、合計も更新されます。
+    </p>
+    <p>
+      <strong>オールクリア（AC）</strong><br>
+      左右どちらかのCから「オールクリア（AC）」を選び、確認画面で「クリアする」を押します。
+      左右のカウントと合計が0になり、今日のグラフと左右の連掛け記録が消えます。
+      エサ交換タイマーも設定時間に戻ります。
+    </p>
+    <p class="note">どちらの操作でも、保存済みの釣果レポートは消えません。</p>
+  </div>
 
-<div class="accordion-content nested">
+  <h4 class="accordion-toggle nested">カウントの保存と再開について</h4>
+  <div class="accordion-content nested">
+    <p>
+      <strong>当日中に再開するには</strong><br>
+      「ホーム画面へ」から「一時的に戻る」と「釣り終了」のどちらを選んでも、カウントは残ります。
+      当日中はアプリを開き直しても、続きから再開できます。
+    </p>
+    <p>
+      <strong>釣果レポートを残すには</strong><br>
+      「釣り終了」で合計と相棒のひと言を確認し、「保存して戻る」を選びます。
+      「保存せず戻る」や「一時的に戻る」では、新しいレポートは作成されません。
+      釣りを続けるには、確認画面の外側をタップしてください。
+    </p>
+    <p class="note">
+      <strong>午前0時に自動リセット</strong><br>
+      端末の日付が変わると、カウントと当日のグラフはリセットされます。
+      翌日以降も残したい釣果は、日付が変わる前にレポートとして保存してください。
+    </p>
+  </div>
 
-  <p class="note">
-    例えば、片方の穴釣りカウンターで100匹までカウントしたあとに、
-    Cボタンで0匹へ戻した場合、
-    次回以降の相棒メッセージ（＋α機能④）が、
-    現在の釣果とは異なる内容になることがあります。
-  </p>
-
-<p class="note">
-    これは、内部で「100匹まで到達した」という情報を保持しているためです。
-  </p>
-
-<p class="note">
-    大きくカウントをリセットしたい場合は、
-  「ホーム画面へ」ボタンでホーム画面へ戻り、
-    再度ダブルカウンター画面を開き、
-  カウント情報をオールクリアしてから
-  ご利用いただくことをおすすめします。
-  </p>
-<p class="note">
-    なお、数匹程度のカウントをCボタンでリセットする場合は、
-    特に問題ありません。
-  </p>
-
-</div>
+  <h4 class="accordion-toggle nested">カウントの訂正と相棒について</h4>
+  <div class="accordion-content nested">
+    <p>
+      ▼やCで訂正すると、相棒も訂正後の合計に合わせて釣果を数えます。
+      例えば、左が100匹、右が5匹のときに「左だけクリア」を選ぶと、次の1匹で合計6匹になります。
+    </p>
+  </div>
 
 </div>
 
@@ -6415,7 +6501,12 @@ QRコードの生成・読み取りなどに使用するプログラムライブ
     </p>
 
     <p>
-      レポートは保存・削除が可能です。
+      当日の記録は日付が変わるとリセットされます。
+      釣りの途中でも、グラフ画面の💾ボタンから釣果レポートを保存できます。
+      保存したレポートは翌日以降も確認できます。
+      レポートを選んで🗑️を押すと、選択した1件だけを削除できます。
+      同じ日に複数回保存した場合は「同日の最終保存以外を削除」で、
+      その日の最後の保存だけを残せます。途中のレポートを選んだ場合も、その日全体が対象です。
     </p>
 
     <p>
@@ -6490,6 +6581,11 @@ QRコードの生成・読み取りなどに使用するプログラムライブ
       たくさん釣れた時の喜びも、
       なかなか釣れない時の励ましも、
       釣り時間に寄り添う小さな相棒機能です。
+    </p>
+    <p>
+      連掛けしたら、魚を外してから同じ側を匹数分まとめてタップしてください。
+      3秒以内の間隔で続けてタップすると、最後のタップの約3秒後に相棒が連掛けとして反応します。
+      左右は別々に判定します。入力が多かったときは、押しすぎた側の▼で1匹ずつ訂正できます。
     </p>
 
   </div>
@@ -6996,7 +7092,7 @@ setTimeout(() => {
 
   // 初期画面（エントリー画面）→ ひとりカウンター画面
   document.getElementById('soloBtn')?.addEventListener('click', () => {
-  enterSoloCounterWithConfirm(); // ここでAC確認＋画面切替をまとめて呼ぶ
+  enterSoloCounterWithConfirm(); // 当日分を復元してそのまま再開
   restoreSoloNameMsg();          
   });
 
@@ -7085,6 +7181,7 @@ document.addEventListener("DOMContentLoaded", () => {
 function showInfo(msg, mode = "default") {
   if (!infoModal || !infoText) return;
 
+  infoModal.classList.toggle("save-success", mode === "save-success");
   infoText.innerHTML = msg.replace(/\n/g, "<br>");
 
   const okBtn = infoModal.querySelector(".modal-buttons button");
@@ -7217,7 +7314,6 @@ selectedTentDisplay.textContent = "";
   showScreen('orgScreen');
 };
 partBtn.onclick = ()=>showScreen('partScreen');
-soloBtn.onclick = ()=>{ resetSoloCounter(); showScreen('soloCounterScreen'); };
 
 // リーダー：テント設営
 createBtn.onclick = () => {
@@ -7642,15 +7738,7 @@ soloLeftCountElem.onclick = () => {
   createRipple(centralCount, 'ripple-center');
   if (navigator.vibrate && isVibrationEnabled) navigator.vibrate(20);
 
-// --- PartnerMind Ver2 ---
-
-partnerMind.observe(
-    soloCounter.count
-);
-
-
-// --- 既存AIは一旦停止 ---
-// updateInfoBar(soloCounter.count);
+  updateInfoBar(soloCounter.count, "left", soloLeftCounter.count);
 
 
 };
@@ -7668,15 +7756,7 @@ soloRightCountElem.onclick = () => {
   createRipple(centralCount, 'ripple-center');
   if (navigator.vibrate && isVibrationEnabled) navigator.vibrate(20);
 
-// --- PartnerMind Ver2 ---
-
-partnerMind.observe(
-    soloCounter.count
-);
-
-
-// --- 既存AIは一旦停止 ---
-// updateInfoBar(soloCounter.count);
+  updateInfoBar(soloCounter.count, "right", soloRightCounter.count);
 
 
 
@@ -7701,6 +7781,7 @@ soloLeftDecrease.onclick = () => {
   soloLeftCountElem.textContent = soloLeftCounter.count;
   updateSoloTotal();
 
+  window.partnerMind?.syncAfterDecrease(soloCounter.count, "left", soloLeftCounter.count);
   subtractSoloHourlyCount("left", 1, now);  // ★ 追加
 };
 
@@ -7714,6 +7795,7 @@ soloRightDecrease.onclick = () => {
   soloRightCountElem.textContent = soloRightCounter.count;
   updateSoloTotal();
 
+  window.partnerMind?.syncAfterDecrease(soloCounter.count, "right", soloRightCounter.count);
   subtractSoloHourlyCount("right", 1, now); // ★ 追加
 };
 
@@ -7739,13 +7821,27 @@ let soloResetTarget = null;
 
 // モーダル表示用関数
 function showResetSoloModal(side){
-  soloResetTarget = side; // 'left' or 'right'
+  checkSoloDay();
+  soloResetTarget = side;
+  const left = side === "left";
+  const label = left ? "左" : "右";
+  const button = document.getElementById("soloClearSide");
+  // 色替え直後も保存色の復元後も、現在の穴と同じ色を使う。
+  const color = getComputedStyle(left ? soloLeftCountElem : soloRightCountElem).backgroundColor;
+  button.style.backgroundColor = color;
+  button.textContent = label + "だけクリア";
+  button.classList.toggle("is-empty", (left ? soloLeftCounter.count : soloRightCounter.count) === 0);
   resetSoloModal.classList.add('active');
 }
 
-// CリセットのOKボタン
+document.getElementById("soloClearBoth").onclick = () => {
+  closeResetSoloModal();
+  if(!checkSoloDay()) openAcConfirmModal();
+};
+
+// 選んだ側だけクリア
 function confirmResetSolo() {
-  checkSoloDay();
+  if(checkSoloDay()) return;
 
   // LEFT
   if (soloResetTarget === "left") {
@@ -7772,9 +7868,9 @@ function confirmResetSolo() {
 
   // 画面再同期（超重要）
   enterSoloCounterScreen();
+  window.partnerMind?.syncAfterClear(soloCounter.count, soloResetTarget);
 
   closeResetSoloModal();
-  showInfo("カウントをリセットしました");
 }
 
 
@@ -8004,12 +8100,17 @@ function checkSoloDay(now = new Date()) {
 
   // 日付の異なる作業履歴は復元対象外。保存済みレポートには触れない。
   soloHistoryDate = today;
+  closeResetSoloModal();
+  closeAcConfirmModal();
+  document.getElementById("doubleCounterBackModal")?.classList.remove("active");
   for (const key of ["left", "right", "total"]) {
     liveHourlyHistory[key].fill(0);
   }
   soloLeftCounter.count = soloRightCounter.count = 0;
   soloLeftCountElem.textContent = soloRightCountElem.textContent = "0";
   updateSoloTotal();
+
+  window.partnerMind?.beginCatchDay();
 
   // 過去のレポートや絞り込み条件は維持する。
   if (recordSelect.value === "current") {
@@ -8234,11 +8335,12 @@ function saveSoloResult() {
     showInfo("釣果を保存できませんでした。\n端末の空き容量やブラウザの設定をご確認ください。", "danger");
     return;
   }
-  window.partnerMind?.loadPastTrips();
+  window.partnerMind?.onReportSaved();
 
   renderSavedRecordList();
   currentRecordId = null;
-  showInfo("釣果を保存しました");
+  showInfo("釣果を保存しました", "save-success");
+  return true;
 }
 
 // ==================== 釣果保存と削除 ====================
@@ -8248,7 +8350,6 @@ let confirmSaveOk;
 let confirmSaveCancel;
 
 document.addEventListener("DOMContentLoaded", () => {
-updateInfoBar(soloCounter.count); // これでHTMLの文言がJS管理の文章に置き換わる
 
   // ==================== 釣果保存ボタン ====================
   const saveBtn = document.getElementById("saveSoloResult");
@@ -8309,38 +8410,58 @@ function closeDeleteConfirm() {
 
   if (deleteBtn) {
     deleteBtn.addEventListener("click", () => {
-      const target = getSoloRecords().find(r => r.id === currentRecordId);
+      const records = getSoloRecords();
+      const target = currentRecordId && records.find(r => r.id === currentRecordId);
       if (!target) {
         showInfo("削除する釣果をリストから選択してください", "danger");
         return;
       }
-      openDeleteConfirm(
-      `${target.date} ${target.time}（合計 ${target.total}匹）の釣果を削除しますか？`,
-      () => {
-        if (currentRecordId === target.id) deleteSelectedSoloRecord();
-      }
-      );
+      // 保存順は saveSoloResult の追加順。画面上の並びや釣果の大小には依存しない。
+      const day = records.filter(r => r.date === target.date);
+      const last = day[day.length - 1];
+      const single = document.getElementById("deleteSingle");
+      const progress = document.getElementById("deleteProgress");
+      document.getElementById("deleteRecordDate").textContent = target.date;
+      single.checked = true;
+      progress.disabled = day.length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(target.date);
+      const describe = r => r.time + "（合計 " + r.total + "匹）";
+      const message = () => progress.checked
+        ? "残す記録：" + describe(last) + "\n途中経過 " + (day.length - 1) + "件を削除しますか？"
+        : describe(target) + "\nこの1件を削除しますか？";
+      single.onchange = progress.onchange = () => {
+        confirmDeleteMessage.textContent = message();
+      };
+      openDeleteConfirm(message(), () => {
+        if (currentRecordId !== target.id) return;
+        const cleanup = progress.checked && !progress.disabled;
+        deleteSelectedSoloRecord(records, cleanup ? day.slice(0, -1) : [target], cleanup);
+      });
     });
   }
 
 });
 
- // ==================== 削除ボタンを「選択中データ削除」に変更 ====================
-function deleteSelectedSoloRecord() {
-  if (!currentRecordId) {
-    showInfo("削除する釣果を\nリストから選択してください", "danger");
+function deleteSelectedSoloRecord(records, targets, cleanup) {
+  try {
+    const ids = new Set(targets.map(r => r.id));
+    const remaining = records.filter(r => !ids.has(r.id));
+    if (!targets.length || ids.size !== targets.length || records.length - remaining.length !== targets.length ||
+        JSON.stringify(getSoloRecords()) !== JSON.stringify(records)) {
+      showInfo("保存内容を確認できません。レポートを選び直してください。", "danger");
+      renderSavedRecordList();
+      return;
+    }
+    localStorage.setItem("soloRecords", JSON.stringify(remaining));
+  } catch (error) {
+    showInfo("レポートを削除できませんでした。", "danger");
     return;
   }
-
-  let records = getSoloRecords();
-  records = records.filter(r => r.id !== currentRecordId);
-  localStorage.setItem("soloRecords", JSON.stringify(records));
   window.partnerMind?.loadPastTrips();
 
   // リスト再表示時の選択変更で、現在の釣果とグラフに戻す
   renderSavedRecordList();
 
-  showInfo("選択した釣果を削除しました", "danger");
+  showInfo(cleanup ? "途中経過 " + targets.length + "件を削除しました" : "選択した釣果を削除しました", "danger");
 }
 
 // ==================== 保存データ一覧を取得する関数 ====================
@@ -8707,9 +8828,14 @@ let wrapperIndex = 0;
 const wrapperSlider = document.getElementById("wrapperColorSlider");
 const soloWrapper = document.querySelector(".soloCounterWrapper");
 
+function updateDateWeatherBackground() {
+  soloWrapper.classList.toggle("is-black", soloWrapper.style.backgroundColor === "rgb(0, 0, 0)");
+}
+
 // 初期色（黒）
 wrapperSlider.style.backgroundColor = fullWrapperColors[wrapperIndex];
 soloWrapper.style.backgroundColor = fullWrapperColors[wrapperIndex];
+updateDateWeatherBackground();
 
 // マウスホイール対応
 wrapperSlider.addEventListener("wheel", e => {
@@ -9065,6 +9191,7 @@ if (saved) {
 
   if (saved.wrapperColor) {
     soloWrapper.style.backgroundColor = saved.wrapperColor;
+    updateDateWeatherBackground();
     wrapperSlider.style.backgroundColor = saved.wrapperColor;
   }
 
@@ -9140,6 +9267,7 @@ function changeWrapperColor(delta) {
 
   wrapperSlider.style.backgroundColor = fullWrapperColors[wrapperIndex];
   soloWrapper.style.backgroundColor = fullWrapperColors[wrapperIndex];
+  updateDateWeatherBackground();
 }
 
 function changeLeftColor(delta) {
@@ -9482,234 +9610,12 @@ document.getElementById("addressConfirmBtn").onclick = ()=>{
 ---------------------------------- */
 
 
-let infoTimeout = null;
-
-
-/*
-    状態保持
-    保存・削除・ダイアログ側との互換用
-*/
-let totalCounts = 0;
-let lastCountTime = Date.now();
-
-
-
 /*
     メッセージ表示本体
 */
-function showPartnerMessage(msg, duration = 12000){
-
-    const bar =
-        document.querySelector(
-            ".info-placeholder-text"
-        );
-
-
-    if(!bar) return;
-
-
-    if(infoTimeout){
-
-        clearTimeout(infoTimeout);
-
-    }
-
-
-    // =========================
-    // スクロール状態リセット
-    // =========================
-
-bar.style.transition =
-    "opacity .5s ease-in-out";
-
-bar.style.transform =
-    "translateX(0)";
-
-
-
-    // フェード再表示
-
-    bar.classList.remove("show");
-
-    void bar.offsetWidth;
-
-
-
-    bar.textContent = msg;
-
-
-    bar.classList.add("show");
-
-
-
-// =========================
-// 長文チェック
-// 3秒後スクロール開始
-// =========================
-
-setTimeout(()=>{
-
-    // 22文字以上ならスクロール
-    if(msg.length >= 22){
-
-        console.log("長文スクロール開始");
-
-// 文字数に応じて移動距離
-// 少し長い文章でもしっかり動くよう最低35pxは移動
-const move =
-    Math.max(
-        35,
-        (msg.length - 21) * 10
-    );
-
-        bar.style.transition =
-            "opacity .5s ease-in-out, transform 8s linear";
-
-        bar.style.transform =
-            `translateX(-${move}px)`;
-
-        // 長文だけ表示時間延長
-        if(infoTimeout){
-
-            clearTimeout(infoTimeout);
-
-        }
-
-infoTimeout =
-    setTimeout(()=>{
-
-        // 先にフェードアウト
-        bar.classList.remove("show");
-
-        // フェード完了後に位置を戻す
-        setTimeout(()=>{
-
-            bar.style.transition =
-                "none";
-
-            bar.style.transform =
-                "translateX(0)";
-
-            // 次回の表示用にtransitionを戻す
-            void bar.offsetWidth;
-
-            bar.style.transition =
-                "opacity .5s ease-in-out";
-
-        },500);
-
-    },12000);
-
+function showPartnerMessage(msg, duration){
+    PartnerMind.showPartnerMessage(msg, duration);
 }
-
-},3000);
-
-
-    if(duration > 0){
-
-        infoTimeout =
-            setTimeout(()=>{
-
-                bar.classList.remove("show");
-
-
-                bar.classList.remove(
-                    "scroll-text"
-                );
-
-
-            }, duration);
-
-    }
-
-}
-
-
-/*
-    PartnerMindから呼ぶ入口
-*/
-function updateInfoBar(count){
-
-    totalCounts = count;
-
-    lastCountTime = Date.now();
-
-
-    /*
-       PartnerMindが存在する場合
-    */
-    if(
-        window.partnerMind &&
-        typeof partnerMind.observe === "function"
-    ){
-
-        partnerMind.observe({
-
-            type:"count",
-
-            count:count
-
-        });
-
-    }
-
-}
-
-
-
-
-/*
-    初期メッセージ
-    PartnerMind側で管理するため
-    空処理にする
-*/
-function initPartnerMessage(){
-
-    console.log(
-        "初期メッセージはPartnerMind側で管理"
-    );
-
-}
-
-/*
-    再スタート互換
-*/
-function initRestartMessage(){
-
-    initPartnerMessage();
-
-}
-
-
-
-/*
-    保存・削除系互換用
-*/
-function getPartnerState(){
-
-    return {
-
-        totalCounts: totalCounts,
-
-        lastCountTime: lastCountTime
-
-    };
-
-}
-
-
-
-function resetPartnerState(){
-
-    totalCounts = 0;
-
-    lastCountTime = Date.now();
-
-}
-
-
-
-
 
 
 /* ----------------------------------
@@ -9725,72 +9631,10 @@ function canAllClearSolo() {
 }
 
 function startPartnerMindThinking(){
-
-    if(!window.partnerMind){
-
-        console.log(
-            "PartnerMind 未起動"
-        );
-
-        return;
-
-    }
-
-
-    // =========================
-    // 初回開始メッセージ
-    // =========================
-
-    if(
-        window.partnerMind.totalCount === 0 &&
-        !window.partnerMind.startMessageShown
-    ){
-
-        window.partnerMind.startMessageShown = true;
-
-
-        const result =
-            window.partnerMind.startMessage();
-
-
-        if(result){
-
-            window.partnerMind.speak(
-                result
-            );
-
-        }
-
-    }
-
-
-
-    if(
-        window.partnerMind.thinkingState &&
-        window.partnerMind.thinkingState.running
-    ){
-
-        console.log(
-            "PartnerMind 思考ループは起動済み"
-        );
-
-        return;
-
-    }
-
-
-
-    window.partnerMind.startThinking();
-
-
-    console.log(
-        "PartnerMind 思考開始"
-    );
-
+    window.partnerMind?.startTrip(soloCounter.count);
 }
 
-
-// カウンター画面に入る時の確認付き処理（他コードに影響なし）
+// ホームからの再入場ではクリアしない。
 function enterSoloCounterWithConfirm() {
   // まず今日のデータをロードしてカウンターを復元
   loadLiveHourlyHistory();
@@ -9804,44 +9648,9 @@ function enterSoloCounterWithConfirm() {
   soloRightCountElem.textContent = totalRight;
   soloCount.textContent          = soloCounter.count;
 
-// AC判定
-if (!canAllClearSolo()) {
-
-    showScreen("soloCounterScreen");
-
-    startPartnerMindThinking();
-
-    return;
-}
-
-// カスタムモーダル表示
-openAcConfirmModal();
-
-// OKボタン
-acConfirmOk.onclick = () => {
-
-    confirmAllClearSolo();
-
-    closeAcConfirmModal();
-
-    showScreen("soloCounterScreen");
-
-    startPartnerMindThinking();
-
-};
-
-// キャンセルボタン
-acConfirmCancel.onclick = () => {
-
-    closeAcConfirmModal();
-
-    showScreen("soloCounterScreen");
-    scheduleSoloDayCheck();
-
-    startPartnerMindThinking();
-
-};
-
+  showScreen("soloCounterScreen");
+  scheduleSoloDayCheck();
+  startPartnerMindThinking();
 }
 
 // 完全オールクリア処理（他コードに依存せず単独動作可能）
@@ -9873,19 +9682,6 @@ if (typeof updateGraphDisplay === "function") {
   updateGraphDisplay();
 }
 
-// --- 情報表示（存在すれば） ---
-if (typeof showInfo === "function") {
-  showInfo("すべてのカウントとグラフを初期化しました", "danger");
-}
-
-
-// --- AI相棒 初期化＆新規開始 ---
-
-// 人格経験値リセット
-if (typeof totalCounts !== "undefined") {
-  totalCounts = 0;
-}
-
 // ③ メッセージ履歴リセット
 if (typeof recentMessages !== "undefined") {
   recentMessages = [];
@@ -9906,11 +9702,6 @@ if (typeof lastRapidTime !== "undefined") {
 
 if (typeof rapidZoneAnnounced !== "undefined") {
   rapidZoneAnnounced = false;
-}
-
-// ② 沈黙時間リセット
-if (typeof lastCountTime !== "undefined") {
-  lastCountTime = Date.now();
 }
 
 // =========================================
@@ -9945,96 +9736,7 @@ clearBaitTimerState();
 // PartnerMind 今日の釣行状態リセット
 // =========================================
 
-if(window.partnerMind){
-
-    partnerMind.tripMemory = {
-
-        startCount:0,
-
-        endCount:0,
-
-        maxCount:0,
-
-        catchCount:0,
-
-        events:[],
-
-        mood:"normal"
-
-    };
-
-
-    partnerMind.totalCount = 0;
-    partnerMind.personalityMemory.recordAnnounced = false;
-
-
-// 初回開始メッセージ状態リセット
-
-partnerMind.startMessageShown = false;
-
-
-    partnerMind.focus = {
-
-        topic:null,
-
-        since:0,
-
-        strength:0
-
-    };
-
-
-    partnerMind.thought.level = 0;
-
-
-    partnerMind.innerThought = {
-
-        message:null,
-
-        reason:null,
-
-        confidence:0,
-
-        since:0
-
-    };
-
-
-    // =========================
-    // 今日の感情・発言状態リセット
-    // =========================
-
-    partnerMind.afterLongSilence = false;
-
-
-    partnerMind.lastCatchTime =
-        Date.now();
-
-
-    partnerMind.lastMessageTime =
-        Date.now();
-
-
-    partnerMind.speechControl.fatigue = 0;
-
-
-    partnerMind.lingeringThought = {
-
-        topic:null,
-
-        strength:0,
-
-        created:0
-
-    };
-
-
-    console.log(
-        "PartnerMind 今日の状態をリセットしました"
-    );
-
-}
-
+window.partnerMind?.resetTrip();
 
 }
 
@@ -10044,6 +9746,14 @@ const acConfirmOk     = document.getElementById("acConfirmOk");
 const acConfirmCancel = document.getElementById("acConfirmCancel");
 
 // モーダルを開く
+acConfirmCancel.onclick = closeAcConfirmModal;
+acConfirmOk.onclick = () => {
+  closeAcConfirmModal();
+  if(checkSoloDay()) return;
+  confirmAllClearSolo();
+  startPartnerMindThinking();
+};
+
 function openAcConfirmModal() {
   acConfirmModal.classList.add("active");
 }
@@ -11480,6 +11190,23 @@ const doubleCounterBackCancel =
 const doubleCounterBackOk =
   document.getElementById("doubleCounterBackOk");
 
+document.getElementById("finishTrip").onclick = () => {
+  if(checkSoloDay(new Date())){
+    doubleCounterBackCancel.click();
+    return;
+  }
+  const total = Number(document.getElementById("soloCount").textContent);
+  document.getElementById("finishTotal").textContent = "本日の釣果　合計 " + total + "匹";
+  document.getElementById("finishLine").textContent = window.partnerMind?.finishMessage(total) || "";
+  document.getElementById("homeChoices").hidden = true;
+  document.getElementById("finishChoices").hidden = false;
+};
+document.getElementById("finishSkip").onclick = () => doubleCounterBackOk.click();
+document.getElementById("finishSave").onclick = () => {
+  if(saveSoloResult()) doubleCounterBackOk.click();
+  else doubleCounterBackCancel.click();
+};
+
 
 /* -----------------------------------------
    ホーム画面ボタン
@@ -11510,6 +11237,8 @@ if (
          モーダルだけ表示
       --------------------------------- */
 
+      document.getElementById("homeChoices").hidden = false;
+      document.getElementById("finishChoices").hidden = true;
       doubleCounterBackModal.classList.add(
         "active"
       );
@@ -11565,6 +11294,8 @@ if (
 
       event.stopPropagation();
 
+
+      window.partnerMind?.leaveCounter(!document.getElementById("finishChoices").hidden);
 
       /* -------------------------------
          ホーム確認モーダルを閉じる
