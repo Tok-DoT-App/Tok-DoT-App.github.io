@@ -10,7 +10,7 @@
    ・QRコード画像保存
    ・QRコード読み取り
    ・バックアップデータ検証
-   ・既存データの完全上書き復元
+   ・保存済み釣果の選択式統合と対象データの上書き復元
    ・復元失敗時のロールバック
    ・独自確認／通知／完了モーダル
 ========================================================= */
@@ -866,7 +866,8 @@
         styleButton(okButton, true);
 
         okButton.addEventListener("click", function () {
-            closeRevivalDialog(options.onConfirm);
+            if (options.requireReload) window.location.reload();
+            else closeRevivalDialog(options.onConfirm);
         });
 
         if (isConfirm) {
@@ -898,6 +899,16 @@
 
         dialog.appendChild(title);
         dialog.appendChild(messageElement);
+        if (options.reportChoices) {
+            dialog.appendChild(options.reportChoices);
+            const updateButton = () => {
+                okButton.disabled = options.reportChoices.querySelector(":checked").value === "keep" &&
+                    options.overLimit;
+                okButton.style.opacity = okButton.disabled ? "0.45" : "1";
+            };
+            options.reportChoices.addEventListener("change", updateButton);
+            updateButton();
+        }
         dialog.appendChild(buttons);
 
         overlay.appendChild(dialog);
@@ -905,7 +916,7 @@
         // 背景タップでは確認操作を確定させない
         overlay.addEventListener("click", function (event) {
 
-            if (event.target === overlay && !isConfirm) {
+            if (event.target === overlay && !isConfirm && !options.requireReload) {
                 closeRevivalDialog();
             }
 
@@ -915,6 +926,12 @@
 
         document.body.appendChild(overlay);
 
+        if (options.requireReload) {
+            // 反映前にキーボード操作で背後の画面へ移らないようにする。
+            okButton.addEventListener("keydown", event => {
+                if (event.key === "Tab") event.preventDefault();
+            });
+        }
         okButton.focus();
 
     }
@@ -1233,6 +1250,61 @@
     // 復元前の確認
     // ==========================================
 
+    // 同じ保存IDはバックアップ側を優先。端末だけの記録がある場合に限り選択肢を出す。
+    function planReportRestore(backup, localText) {
+        const local = JSON.parse(localText ?? "[]");
+        const incoming = JSON.parse(backup.data.soloRecords ?? "[]");
+        if (![local, incoming].every(list => Array.isArray(list) &&
+            list.every(r => typeof r?.id === "string" && r.id.trim()))) {
+            throw new Error("釣果レポートの保存IDを確認できません。引継ぎを中止しました。");
+        }
+        const byId = new Map(incoming.map(r => [r.id, r]));
+        const count = byId.size;
+        for (const r of local) {
+            if (!byId.has(r.id)) byId.set(r.id, r);
+        }
+        const extra = byId.size - count;
+        const limit = typeof SOLO_RECORD_LIMIT === "number" ? SOLO_RECORD_LIMIT : 200;
+        // 一覧と同日最終保存の判定は、配列の末尾を最新として扱う。
+        const merged = [...byId.values()].sort((a, b) => a.id.localeCompare(b.id));
+        return { extra, merged, limit };
+    }
+
+    function reportRestoreChoices(plan) {
+        const group = document.createElement("div");
+        group.setAttribute("role", "radiogroup");
+        group.setAttribute("aria-label", "釣果レポートの引継ぎ方法");
+        group.style.marginBottom = "16px";
+        for (const [value, text] of [["keep", "端末の釣果も残す"], ["replace", "バックアップで上書き"]]) {
+            const label = document.createElement("label");
+            label.style.cssText = "display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;cursor:pointer";
+            const radio = document.createElement("input");
+            radio.type = "radio";
+            radio.name = "reportRestoreMode";
+            radio.value = value;
+            radio.checked = value === "keep";
+            radio.style.cssText = "width:18px;height:18px;margin:0;padding:0;flex:none;accent-color:#5b45b5";
+            label.append(radio, text);
+            group.append(label);
+        }
+        const note = document.createElement("div");
+        note.style.cssText = "font-size:14px;line-height:1.5;margin-top:6px";
+        function updateNote() {
+            const keep = group.querySelector(":checked").value === "keep";
+            const over = plan.merged.length > plan.limit;
+            note.style.color = keep && !over ? "#333" : "#a12222";
+            note.textContent = !keep ? "端末だけの" + plan.extra + "件は削除されます。" :
+                over ? "統合後は" + plan.merged.length + "件です。上限の" + plan.limit +
+                    "件を超えるため、統合できません。" :
+                    "重複を除き、合計" + plan.merged.length + "件になります。";
+        }
+        note.setAttribute("aria-live", "polite");
+        group.append(note);
+        group.addEventListener("change", updateNote);
+        updateNote();
+        return group;
+    }
+
     function showRevivalRestoreConfirm(backup, summary = "") {
 
         const info =
@@ -1256,22 +1328,41 @@
         const dateText =
             new Date(info.createdAt).toLocaleString("ja-JP");
 
-        const message =
-            summary + "バックアップを読み取りました。\n\n" +
-            "バックアップ日時：\n" +
-            dateText +
-            "\n\n" +
-            "現在の引継ぎ対象データは、バックアップの内容に置き換わります。\n" +
-            "バックアップに含まれていない対象データは削除されます。\n\n" +
-            "データ引継ぎを実行しますか？";
+        const localText = localStorage.getItem("soloRecords");
+        const plan = planReportRestore(backup, localText);
+        const choices = plan.extra ? reportRestoreChoices(plan) : null;
+        const message = summary + "バックアップ日時：" + dateText + "\n\n" +
+            (choices
+                ? "この端末だけにある釣果レポートが" + plan.extra + "件あります。\n" +
+                  "相棒の成長と誘いの名人の記録は上書きされます。釣果を残すと、相棒の釣行記録も補正されます。"
+                : "現在の引継ぎ対象データはバックアップの内容に置き換わります。\n" +
+                  "バックアップにない対象データは削除されます。\n\nデータ引継ぎを実行しますか？");
 
         showRevivalDialog(message, {
             title: "データ引継ぎの確認",
+            reportChoices: choices,
+            overLimit: plan.merged.length > plan.limit,
             showCancel: true,
             confirmText: "引継ぎする",
             cancelText: "キャンセル",
-
             onConfirm: function () {
+                if (pendingRevivalBackup !== backup || localStorage.getItem("soloRecords") !== localText) {
+                    pendingRevivalBackup = window.pendingRevivalBackup = null;
+                    showRevivalNotice("保存内容が変わりました。QR画像を読み込み直してください。", true);
+                    return;
+                }
+                if (choices && choices.querySelector(":checked").value === "keep") {
+                    if (plan.merged.length > plan.limit) {
+                        showRevivalNotice("保存上限を超えるため、統合できません。", true);
+                        return;
+                    }
+                    const data = { ...backup.data, soloRecords: JSON.stringify(plan.merged) };
+                    const memory = JSON.parse(data.partnerMindMemory ?? "{}");
+                    data.partnerMindMemory = JSON.stringify(
+                        window.partnerMind.reconcileReportMemory(memory, plan.merged)
+                    );
+                    pendingRevivalBackup = window.pendingRevivalBackup = { ...backup, data };
+                }
                 restoreRevivalBackup();
             },
 
@@ -1385,35 +1476,16 @@
     // ==========================================
 
     function showRevivalRestoreComplete(result) {
-
+        window.partnerMind?.suspendForRestore();
         showRevivalDialog(
-            "データ引継ぎが完了しました。\n\n" +
-            "アプリを再読み込みして、引き継いだデータを反映しますか？",
+            "データ引継ぎが完了しました。\nアプリを再読み込みして反映してください。",
             {
                 title: "引継ぎ完了",
-                showCancel: true,
-                confirmText: "再読み込みして反映",
-                compactCancel: true,
-                cancelText: "あとで",
-
-                onConfirm: function () {
-                    window.location.reload();
-                },
-
-                onCancel: function () {
-
-                    showRevivalNotice(
-                        "データ引継ぎは完了しています。反映するにはアプリを再読み込みしてください。",
-                        false
-                    );
-
-                }
-
+                requireReload: true,
+                confirmText: "再読み込みして反映"
             }
         );
-
     }
-
 
     // ==========================================
     // 画面外クリックでメインモーダルを閉じる

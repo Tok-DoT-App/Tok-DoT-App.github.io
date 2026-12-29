@@ -511,6 +511,66 @@ reportMemories(){
     };
 }
 
+// 引継ぎ時のみ。復元予定の記憶のコピーを補正し、稼働中の人格には触れない。
+reconcileReportMemory(memory, reports){
+    const today = getSoloLocalDate(new Date());
+    const valid = date => typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+        date <= today && Number.isFinite(Date.parse(date)) &&
+        new Date(date).toISOString().slice(0,10) === date;
+    const j = memory.journal && typeof memory.journal === "object" && !Array.isArray(memory.journal)
+        ? {...memory.journal} : {};
+    const first = valid(j.firstDay) ? j.firstDay : null;
+    const last = valid(j.lastDay) ? j.lastDay : null;
+    const dates = new Set([first,last].filter(Boolean));
+    let best = Number.isSafeInteger(memory.recordCount) ? memory.recordCount : 0;
+    for(const r of reports){
+        let date = r.date;
+        // 旧形式の日付は起動時の migrateSoloRecordDates と同じ基準で扱う。
+        if(date === r.id.slice(0,10) && Number.isFinite(Date.parse(r.id)) &&
+           new Date(r.id).toISOString() === r.id) date = getSoloLocalDate(new Date(r.id));
+        if(!valid(date) || !Number.isSafeInteger(r.total) || r.total < 0) continue;
+        dates.add(date);
+        best = Math.max(best, r.total);
+        for(const n of [100,200,300]){
+            const key = n === 100 ? "firstHundred" : "first"+n;
+            if(r.total >= n && (!valid(j[key]) || date < j[key])) j[key] = date;
+        }
+    }
+    if(!dates.size) return memory;
+    const ordered = [...dates].sort();
+    const seasons = new Set(Array.isArray(j.seasons) ? j.seasons.filter(Number.isInteger) : []);
+    let added = 0, run = 0, longest = 0, previous = null;
+    for(const day of ordered){
+        seasons.add(this.seasonOf(day));
+        // 未保存の釣行を二重計上しない。記憶の期間外なら確実に別の日。
+        if((first && day < first) || (last && day > last)) added++;
+        run = previous && Date.parse(day)-Date.parse(previous) === 86400000 ? run+1 : 1;
+        if(day === last && Number.isSafeInteger(j.run)) run = Math.max(run,j.run);
+        longest = Math.max(longest,run);
+        previous = day;
+    }
+    j.days = Math.max(ordered.length,longest,(Number.isSafeInteger(j.days) ? j.days : 0)+added);
+    j.firstDay = ordered[0];
+    j.lastDay = ordered[ordered.length-1];
+    j.run = run;
+    j.bestRun = Math.max(longest,Number.isSafeInteger(j.bestRun) ? j.bestRun : 0);
+    j.seasons = [...seasons].sort((a,b)=>a-b);
+    return {...memory, journal:j, recordCount:best};
+}
+
+// 復元成功後は、再読み込み前の個体からの書き込みを止める。
+suspendForRestore(){
+    this.restorePending = true;
+    this.thinkingState.running = false;
+    for(const side of ["left","right"]) this.cancelCatchBatch(side);
+    // 訂正時の成長差分や終了時のひと言は旧人格に属する。当日のカウントは維持。
+    try{
+        localStorage.removeItem("partnerMindMilestones");
+    }catch(error){
+        console.warn("旧端末の当日記録を解除できませんでした",error);
+    }
+}
+
 prepareJournal(){
     const memory = this.personalityMemory;
     const reports = this.reportMemories();
@@ -708,6 +768,7 @@ welcomeBack(count){
 
 // 復元した合計は新しい釣果として記録しない。
 startTrip(count = this.totalCount){
+    if(this.restorePending) return;
     this.beginCatchDay();
     const state = this.milestones;
     const now = Date.now();
@@ -1097,6 +1158,7 @@ resetMilestones(restore = false){
 }
 
 saveMilestones(){
+    if(this.restorePending) return;
     try{
         localStorage.setItem("partnerMindMilestones", JSON.stringify(this.milestones));
     }catch(error){
@@ -1456,6 +1518,7 @@ reactToCatch(side, batch){
 }
 
 observe(count, side, sideCount) {
+    if(this.restorePending) return;
 
     const now = Date.now();
 
@@ -5822,6 +5885,7 @@ loadPastTrips(){
 }
 
 savePastTrips(){
+    if(this.restorePending) return;
 
 
     localStorage.setItem(
@@ -6774,6 +6838,7 @@ return "前回の良い流れを思い出しますね。";
 }
 
 savePersonalityMemory(){
+    if(this.restorePending) return;
     this.personalityMemory.trust = this.state.trust;
     try{
         localStorage.setItem("partnerMindMemory", JSON.stringify(this.personalityMemory));
@@ -6894,6 +6959,7 @@ return this.tripMemory;
 
 
 startThinking(){
+    if(this.restorePending) return;
 
 
     if(
@@ -6914,6 +6980,7 @@ startThinking(){
 
 
     const loop = ()=>{
+    if(this.restorePending) return;
 
 
         // =========================
@@ -7048,6 +7115,7 @@ startMessage(reunion){
 
 
 speak(result){
+    if(this.restorePending) return;
 
     if(!result){
 

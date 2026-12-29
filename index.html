@@ -1147,6 +1147,18 @@ button.btn-part:active {
   background: linear-gradient(to bottom, #EF5350, #C62828);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .screen.solo-counter .bait-btn.timeout.bait-shake {
+    animation: baitShake 0.6s ease-in-out;
+  }
+  @keyframes baitShake {
+    0%, 100% { transform: none; }
+    10%, 30%, 50%, 70% { transform: translateX(-2.5px) rotate(-2deg); }
+    20%, 40%, 60%, 80% { transform: translateX(2.5px) rotate(2deg); }
+    90% { transform: translateX(-1px) rotate(-1deg); }
+  }
+}
+
 /* =========================
    エサ交換タイマー（そのもの）表示
    ========================= */
@@ -2134,7 +2146,7 @@ font-family: 'Alfa Slab One', cursive;
   font-size: 14px;
   cursor: pointer;
 }
-#confirmDeleteModal input[type="radio"] {
+#confirmDeleteModal input:is([type="radio"], [type="checkbox"]) {
   width: 18px;
   height: 18px;
   flex: none;
@@ -2144,6 +2156,19 @@ font-family: 'Alfa Slab One', cursive;
 }
 #confirmDeleteModal label:has(:disabled) { color: #777; cursor: default; }
 #confirmDeleteMessage { white-space: pre-line; margin: 8px 0; font-size: 14px; }
+
+#confirmDeleteModal [hidden] { display: none; }
+#confirmDeleteModal button:disabled { opacity: .45; cursor: default; }
+#bulkDeleteList {
+  --row-height: 44px;
+  max-height: calc(3 * var(--row-height));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  margin-top: 6px;
+}
+#bulkDeleteList label { box-sizing: border-box; min-height: var(--row-height); border-bottom: 1px solid #ddd; font-size: 13px; }
+#bulkDeleteList label:has(:checked) { background: #e3f3ef; }
 
 #confirmDeleteModal.active {
   display: flex;
@@ -5566,8 +5591,12 @@ input:is([type="button"], [type="submit"], [type="reset"]),
 <div id="confirmDeleteModal" class="modal">
   <div class="modal-box">
     <strong id="deleteRecordDate"></strong>
+    <div id="deleteChoices">
     <label><input type="radio" name="deleteScope" id="deleteSingle" checked>選択したレポートのみ削除</label>
     <label><input type="radio" name="deleteScope" id="deleteProgress"><span>同日の最終保存以外を削除</span></label>
+    <label><input type="radio" name="deleteScope" id="deleteMultiple">複数選択して削除</label>
+    </div>
+    <div id="bulkDeleteList" role="group" aria-label="削除するレポート" hidden></div>
     <p id="confirmDeleteMessage" aria-live="polite"></p>
     <div class="modal-buttons">
 <button id="confirmDeleteCancel" class="btn-cancel">キャンセル</button>
@@ -6323,8 +6352,9 @@ QRコードの生成・読み取りなどに使用するプログラムライブ
   </p>
 
   <p class="note">
-    振動フィードバック機能により、タップ時に振動でカウントを確認できます。<br>
-    振動の ON / OFF はカウンターの長押しで切り替え可能です。
+    振動に対応した端末・ブラウザでは、カウント時に振動でお知らせします。<br>
+    左右どちらかのカウンターを約0.5秒長押しすると、振動のON／OFFが切り替わります。
+    C・▼ボタンの長押しでも切り替わります。
   </p>
 
   <p>
@@ -6501,14 +6531,38 @@ QRコードの生成・読み取りなどに使用するプログラムライブ
     </p>
 
     <p>
-      当日の記録は日付が変わるとリセットされます。
-      釣りの途中でも、グラフ画面の💾ボタンから釣果レポートを保存できます。
-      保存したレポートは翌日以降も確認できます。
-      レポートを選んで🗑️を押すと、選択した1件だけを削除できます。
-      同じ日に複数回保存した場合は「同日の最終保存以外を削除」で、
-      その日の最後の保存だけを残せます。途中のレポートを選んだ場合も、その日全体が対象です。
+      日付が変わると当日のカウントはリセットされます。
+      釣りの途中でも、グラフ画面の💾から釣果を保存しておけば、翌日以降もレポートを確認できます。
     </p>
-
+    <p>
+      <strong>保存されるのは現在の釣果です</strong><br>
+      過去のレポートを表示中でも、💾で新しく保存されるのは現在のカウンターの記録です。
+      確認画面で合計を確かめてください。
+    </p>
+    <p class="note">
+      保存できるのは最大200件です。上限に達したら、不要なレポートを削除してからもう一度保存してください。
+    </p>
+    <p>
+      保存済みのレポートがあると、🗑️で次の3つの削除方法が表示されます。
+      レポートを選んでいないときは「複数選択して削除」だけが使えます。
+    </p>
+    <p>
+      <strong>選択したレポートのみ削除</strong><br>
+      一覧で選んだ1件を削除します。
+    </p>
+    <p>
+      <strong>同日の最終保存以外を削除</strong><br>
+      同じ日に複数回保存した場合に使えます。どの時間のレポートを選んでも、
+      その日の最後の1件を残し、同日のほかのレポートを削除します。
+    </p>
+    <p>
+      <strong>複数選択して削除</strong><br>
+      年月の絞り込みに関係なく、保存済みの全レポートから選べます。
+      一覧をスクロールして削除したいレポートにチェックを入れ、「確認」で件数を確かめてから「削除」を押します。
+    </p>
+    <p>
+      どの方法でも、削除完了画面を閉じるまでは「元に戻す」で削除を取り消せます。
+    </p>
     <p>
       釣りの思い出として残すだけでなく、
       自分の釣果傾向を知り、
@@ -6525,18 +6579,13 @@ QRコードの生成・読み取りなどに使用するプログラムライブ
   <div class="accordion-content nested">
 
     <p>
-      現在地や釣り場周辺の天気を確認できます。
+      天気表示欄をタップし、釣り場周辺の住所や地域名を入力して「検索」を押します。
+      表示地点を確認し、「決定」を押すと次回もその地点の天気を確認できます。
     </p>
-
     <p>
-      天候は、仕掛けやエサ選びにも影響する大切な要素です。
+      表示地点は手動で指定します。GPSによる現在地の自動取得はありません。
+      天気はアプリの動作中、約10分ごとに更新されます。
     </p>
-
-    <p>
-      釣行前や釣行中の天候チェックに、
-      ぜひお役立てください。
-    </p>
-
   </div>
 
   <!-- ③ -->
@@ -6552,17 +6601,13 @@ QRコードの生成・読み取りなどに使用するプログラムライブ
     </p>
 
     <p>
-      カウンター本体や、
-      左右それぞれの穴釣りカウンターのカラーを、
-      お好みに合わせて変更できます。
+      色のバーを上下にスワイプすると、本体と左右の穴の色をそれぞれ変えられます。
     </p>
-
     <p>
-      自分だけの
-      「勝負カウンター」
-      にカスタマイズしてお楽しみください。
+      お気に入りの配色が決まったら、色ロックボタンをタップ。
+      オレンジ色になると配色が固定され、次回も同じ色で始められます。
+      もう一度タップするとロックが解除され、保存した配色も消えます。
     </p>
-
   </div>
 
   <!-- ④ -->
@@ -6573,21 +6618,21 @@ QRコードの生成・読み取りなどに使用するプログラムライブ
   <div class="accordion-content nested">
 
     <p>
-      釣果に応じて、
-      相棒がやさしく声をかけてくれます。
-    </p>
-
-    <p>
-      たくさん釣れた時の喜びも、
-      なかなか釣れない時の励ましも、
-      釣り時間に寄り添う小さな相棒機能です。
+      一緒に釣りを重ねるうちに、相棒も少しずつ成長します。
+      節目の釣果や今シーズンの記録更新を一緒に喜んだり、なかなか釣れない時間に励ましてくれたりします。
     </p>
     <p>
-      連掛けしたら、魚を外してから同じ側を匹数分まとめてタップしてください。
-      3秒以内の間隔で続けてタップすると、最後のタップの約3秒後に相棒が連掛けとして反応します。
-      左右は別々に判定します。入力が多かったときは、押しすぎた側の▼で1匹ずつ訂正できます。
+      「釣り終了」では、その日の釣りを振り返ってひと言。どんな言葉が届くかはお楽しみです。
     </p>
-
+    <p>
+      <strong>連掛けしたときは</strong><br>
+      魚を外したら、同じ側を匹数分、3秒以内の間隔でタップしてください。
+      最後のタップから約3秒後に、左右別々に連掛けを判定します。
+      押しすぎたときは、その側の▼で1匹ずつ訂正できます。
+    </p>
+    <p class="note">
+      節目のお祝いなどを優先したり、声をかけずに見守ったりすることもあります。
+    </p>
   </div>
 
   <!-- ⑤ -->
@@ -6598,26 +6643,69 @@ QRコードの生成・読み取りなどに使用するプログラムライブ
   <div class="accordion-content nested">
 
     <p>
-      タイマーは、
-      5分〜60分まで、
-      5分刻みで設定できます。
+      残り時間の下にある「設定：○分」をタップすると、5分から60分まで5分刻みで選べます。
+      同じ画面で「タイマー終了時にバイブ」のON／OFFも切り替えられます。
     </p>
-
-<p>
-タイマー終了時には端末のバイブレーションでお知らせします。
-振動通知のON / OFFは、お好みに合わせて切り替え可能です。
-</p>
-
-<p>
-ボタン名のとおり、
-新しいエサ（ベイト）を投入したタイミングから、
-次のエサ交換の目安として使うのがおすすめです。
-</p>
-
+    <p>
+      新しいエサを付けたら「Fresh Bait!!」をタップ。
+      カウントダウン中にもう一度押すと、設定時間から再スタートします。
+    </p>
+    <p class="note">
+      時間を選び直すとタイマーは停止します。再開するときは「Fresh Bait!!」を押してください。
+      終了するとボタンが赤くなり、「⏰ Next Bait!!」の表示中は30秒間、5秒ごとに短く震えます。
+      その後は赤いまま静止し、交換の目安を過ぎてからの経過時間を表示します。
+    </p>
+    <p class="note">
+      端末の振動通知は対応端末・ブラウザで利用できます。通知がOFFでもボタンは動きますが、
+      端末で動きを減らす設定をしている場合は動きません。
+    </p>
   </div>
 
 </div>
 
+<h3 class="accordion-toggle">データ引継ぎ</h3>
+<div class="accordion-content">
+  <p>
+    機種変更のときは、⇧ボタンから保存済みの釣果レポート、相棒の成長や会話の記録、
+    「誘いの名人」のハイスコアやクリア履歴を引き継げます。
+    釣り途中のカウントを残すには、先に💾でレポートを保存してください。
+  </p>
+  <p>
+    <strong>元の端末で保存する</strong><br>
+    ⇧から「QRコードを作成」を押し、「QRコード画像を保存」で画像を保存します。
+    複数枚に分かれたら「次へ」で切り替え、同じIDの画像を1枚ずつすべて保存してください。
+  </p>
+  <p>
+    <strong>引継ぎ先で読み込む</strong><br>
+    保存した画像を引継ぎ先の端末に移し、⇧から「QR画像を読み込む（複数可）」を押します。
+    同じIDの画像をすべて選んでください。足りない画像は追加で選べます。
+  </p>
+  <p class="note">
+    <strong>端末だけにある釣果レポート</strong><br>
+    バックアップにない保存済みレポートが端末にあるときだけ、次の2つから選べます。
+  </p>
+  <p>
+    <strong>端末の釣果も残す（初期選択）</strong><br>
+    端末だけのレポートをバックアップに加えます。同じ保存IDはバックアップの1件を残します。
+    合計が200件を超える場合は統合できません。不要なレポートを整理してからやり直してください。
+  </p>
+  <p>
+    <strong>バックアップで上書き</strong><br>
+    端末だけのレポートは削除されます。端末だけのレポートがない場合は、選択画面を省いて上書きの確認に進みます。
+  </p>
+  <p class="note">
+    「端末の釣果も残す」を選ぶと、相棒の釣行日数や連続釣行、シーズン、
+    初めて100匹・200匹・300匹に達した日を、レポートから確認できる範囲で補います。
+    同じ日の途中保存は1日として数えます。
+  </p>
+  <p class="note">
+    相棒の経験値・親密度・性格・会話や「誘いの名人」の成績は、どちらを選んでもバックアップの内容に置き換わります。
+    バックアップにない対象データは削除されます。
+  </p>
+  <p>
+    バックアップ日時を確認して「引継ぎする」を押し、完了後に「再読み込みして反映」を押してください。
+  </p>
+</div>
 
 <!-- 思い出をスクリーンショット -->
 <h3 class="accordion-toggle">
@@ -7181,6 +7269,7 @@ document.addEventListener("DOMContentLoaded", () => {
 function showInfo(msg, mode = "default") {
   if (!infoModal || !infoText) return;
 
+  infoModal.querySelector("#undoReportDelete")?.remove();
   infoModal.classList.toggle("save-success", mode === "save-success");
   infoText.innerHTML = msg.replace(/\n/g, "<br>");
 
@@ -7203,6 +7292,7 @@ function showInfo(msg, mode = "default") {
 
 function closeInfo(){ 
   if (!infoModal) return;
+  infoModal.querySelector("#undoReportDelete")?.remove();
   infoModal.classList.remove('active');
 }
 
@@ -8390,6 +8480,9 @@ function openDeleteConfirm(message, onOk) {
 function closeDeleteConfirm() {
   confirmDeleteModal.classList.remove("active");
   onDeleteConfirm = null;
+  bulkList.replaceChildren();
+  choices.onchange = bulkList.onchange = null;
+  confirmDeleteCancel.onclick = closeDeleteConfirm;
 }
 
   if (confirmDeleteCancel) {
@@ -8398,11 +8491,25 @@ function closeDeleteConfirm() {
 
   if (confirmDeleteOk) {
     confirmDeleteOk.onclick = () => {
-      if (typeof onDeleteConfirm === "function") {
-        onDeleteConfirm();
-      }
+      if (typeof onDeleteConfirm === "function" && onDeleteConfirm() === false) return;
       closeDeleteConfirm();
     };
+  }
+
+  const choices = document.getElementById("deleteChoices");
+  const bulkList = document.getElementById("bulkDeleteList");
+
+  function openBulkDelete(records) {
+    for (let i = records.length - 1; i >= 0; i--) {
+      const r = records[i];
+      const label = document.createElement("label");
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.value = i;
+      label.append(box, r.date + " " + r.time + "（" + r.total + "匹）");
+      bulkList.append(label);
+    }
+    bulkList.scrollTop = 0;
   }
 
   // ==================== 保存データ削除ボタン ====================
@@ -8412,46 +8519,75 @@ function closeDeleteConfirm() {
     deleteBtn.addEventListener("click", () => {
       const records = getSoloRecords();
       const target = currentRecordId && records.find(r => r.id === currentRecordId);
-      if (!target) {
-        showInfo("削除する釣果をリストから選択してください", "danger");
+      if (!records.length) {
+        showInfo("保存済みのレポートはありません");
         return;
       }
-      // 保存順は saveSoloResult の追加順。画面上の並びや釣果の大小には依存しない。
-      const day = records.filter(r => r.date === target.date);
+      const day = target ? records.filter(r => r.date === target.date) : [];
       const last = day[day.length - 1];
       const single = document.getElementById("deleteSingle");
       const progress = document.getElementById("deleteProgress");
-      document.getElementById("deleteRecordDate").textContent = target.date;
-      single.checked = true;
-      progress.disabled = day.length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(target.date);
+      const multiple = document.getElementById("deleteMultiple");
+      const title = document.getElementById("deleteRecordDate");
       const describe = r => r.time + "（合計 " + r.total + "匹）";
-      const message = () => progress.checked
-        ? "残す記録：" + describe(last) + "\n途中経過 " + (day.length - 1) + "件を削除しますか？"
-        : describe(target) + "\nこの1件を削除しますか？";
-      single.onchange = progress.onchange = () => {
-        confirmDeleteMessage.textContent = message();
-      };
-      openDeleteConfirm(message(), () => {
-        if (currentRecordId !== target.id) return;
+      single.disabled = !target;
+      progress.disabled = day.length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(target.date);
+      if (target) single.checked = true;
+      else multiple.checked = true;
+
+      function updateSelection() {
+        choices.hidden = false;
+        title.textContent = multiple.checked ? "レポートの削除" : target.date;
+        bulkList.hidden = !multiple.checked;
+        confirmDeleteCancel.textContent = "キャンセル";
+        confirmDeleteCancel.onclick = closeDeleteConfirm;
+        confirmDeleteOk.textContent = multiple.checked ? "確認" : "削除";
+        if (multiple.checked) {
+          if (!bulkList.childElementCount) openBulkDelete(records);
+          const targets = Array.from(bulkList.querySelectorAll("input:checked"), box => records[box.value]);
+          confirmDeleteOk.disabled = !targets.length;
+          openDeleteConfirm(targets.length + "件選択中（全" + records.length + "件）", () => {
+            choices.hidden = bulkList.hidden = true;
+            confirmDeleteCancel.textContent = "戻る";
+            confirmDeleteCancel.onclick = updateSelection;
+            confirmDeleteOk.textContent = "削除";
+            openDeleteConfirm("選択した" + targets.length + "件を削除しますか？", () => {
+              deleteSelectedSoloRecord(records, targets, false);
+            });
+            return false;
+          });
+          return;
+        }
         const cleanup = progress.checked && !progress.disabled;
-        deleteSelectedSoloRecord(records, cleanup ? day.slice(0, -1) : [target], cleanup);
-      });
+        confirmDeleteOk.disabled = false;
+        const message = cleanup
+          ? "残す記録：" + describe(last) + "\n途中経過 " + (day.length - 1) + "件を削除しますか？"
+          : describe(target) + "\nこの1件を削除しますか？";
+        openDeleteConfirm(message, () => {
+          if (currentRecordId !== target.id) return;
+          deleteSelectedSoloRecord(records, cleanup ? day.slice(0, -1) : [target], cleanup);
+        });
+      }
+      choices.onchange = bulkList.onchange = updateSelection;
+      updateSelection();
     });
   }
 
 });
 
 function deleteSelectedSoloRecord(records, targets, cleanup) {
+  let afterDelete;
   try {
     const ids = new Set(targets.map(r => r.id));
     const remaining = records.filter(r => !ids.has(r.id));
-    if (!targets.length || ids.size !== targets.length || records.length - remaining.length !== targets.length ||
+    if (!targets.length || targets.some(r => !r.id) || ids.size !== targets.length || records.length - remaining.length !== targets.length ||
         JSON.stringify(getSoloRecords()) !== JSON.stringify(records)) {
       showInfo("保存内容を確認できません。レポートを選び直してください。", "danger");
       renderSavedRecordList();
       return;
     }
-    localStorage.setItem("soloRecords", JSON.stringify(remaining));
+    afterDelete = JSON.stringify(remaining);
+    localStorage.setItem("soloRecords", afterDelete);
   } catch (error) {
     showInfo("レポートを削除できませんでした。", "danger");
     return;
@@ -8461,7 +8597,28 @@ function deleteSelectedSoloRecord(records, targets, cleanup) {
   // リスト再表示時の選択変更で、現在の釣果とグラフに戻す
   renderSavedRecordList();
 
-  showInfo(cleanup ? "途中経過 " + targets.length + "件を削除しました" : "選択した釣果を削除しました", "danger");
+  showInfo((cleanup ? "途中経過 " : "レポート ") + targets.length + "件を削除しました");
+  const undo = document.createElement("button");
+  undo.id = "undoReportDelete";
+  undo.className = "btn-cancel";
+  undo.textContent = "元に戻す";
+  undo.onclick = () => {
+    try {
+      if (localStorage.getItem("soloRecords") !== afterDelete) {
+        showInfo("保存内容が変わったため、元に戻せません。", "danger");
+        renderSavedRecordList();
+        return;
+      }
+      localStorage.setItem("soloRecords", JSON.stringify(records));
+    } catch (error) {
+      infoText.textContent = "復元できませんでした。空き容量をご確認ください。";
+      return;
+    }
+    window.partnerMind?.loadPastTrips();
+    renderSavedRecordList();
+    showInfo("削除を取り消しました");
+  };
+  infoModal.querySelector(".modal-buttons").prepend(undo);
 }
 
 // ==================== 保存データ一覧を取得する関数 ====================
@@ -10103,6 +10260,7 @@ function saveBaitTimerState(){
 // タイマー状態削除
 // =========================================
 function clearBaitTimerState(){
+    document.getElementById("baitTimerBtn")?.classList.remove("timeout", "bait-shake");
 
     localStorage.removeItem("baitEndTime");
 
@@ -10119,6 +10277,13 @@ function clearBaitTimerState(){
 // =========================================
 // Fresh Bait!! 共通監視ループ
 // =========================================
+
+function updateBaitAlert(elapsed){
+    // 既存の秒更新で制御し、経過表示に移ったら赤色だけを残す。
+    const message = elapsed < BAIT_MESSAGE_SECONDS;
+    document.getElementById("baitTimerBtn")?.classList.toggle("bait-shake", message && elapsed % 5 === 0);
+    updateBaitTimerDisplay(message ? "message" : "over", elapsed);
+}
 
 function runBaitTimerLoop(){
 
@@ -10236,6 +10401,8 @@ function runBaitTimerLoop(){
         ){
 
 
+            clearInterval(baitTimerInterval);
+            baitTimerInterval = null;
             clearBaitTimerState();
 
 
@@ -10273,34 +10440,7 @@ function runBaitTimerLoop(){
 
 
 
-        // -----------------------------
-        // Next Bait!! 30秒
-        // -----------------------------
-        if(
-            elapsed < BAIT_MESSAGE_SECONDS
-        ){
-
-
-            updateBaitTimerDisplay(
-                "message"
-            );
-
-
-            return;
-
-        }
-
-
-
-        // -----------------------------
-        // 経過表示
-        // -----------------------------
-        updateBaitTimerDisplay(
-            "over",
-            elapsed
-        );
-
-
+        updateBaitAlert(elapsed);
 
     },1000);
 
@@ -10329,7 +10469,7 @@ function startBaitTimer(){
     if(btn){
 
         btn.classList.remove(
-            "timeout"
+            "timeout", "bait-shake"
         );
 
     }
@@ -10454,6 +10594,15 @@ const button =
 if(button){
 
     button.classList.add("timeout");
+    const elapsed = Math.floor((now - baitTimeoutTime) / 1000);
+    if (elapsed >= BAIT_RESET_SECONDS) {
+        clearBaitTimerState();
+        baitEndTime = baitTimeoutTime = 0;
+        baitTimerSeconds = baitTimerMinutes * 60;
+        updateBaitTimerDisplay();
+        return;
+    }
+    updateBaitAlert(elapsed);
 
 }
 
