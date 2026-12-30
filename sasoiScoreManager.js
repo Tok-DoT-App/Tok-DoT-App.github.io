@@ -19,7 +19,7 @@ difficulty:"★☆☆☆☆",
 
 score:sasoiScore01,
 
-background:"images/sasoi-score01-bg.png"
+background:"images/sasoi-score01-bg.webp"
 
 },
 
@@ -42,7 +42,7 @@ difficulty:"★☆☆☆☆",
 
 score:sasoiScore02,
 
-background:"images/sasoi-score02-bg.png"
+background:"images/sasoi-score02-bg.webp"
 
 },
 
@@ -65,7 +65,7 @@ difficulty:"★☆☆☆☆",
 
 score:sasoiScore03,
 
-background:"images/sasoi-score03-bg.png"
+background:"images/sasoi-score03-bg.webp"
 
 },
 
@@ -88,7 +88,7 @@ difficulty:"★★☆☆☆",
 
 score:sasoiScore04,
 
-background:"images/sasoi-score04-bg.png"
+background:"images/sasoi-score04-bg.webp"
 
 },
 
@@ -111,7 +111,7 @@ difficulty:"★★☆☆☆",
 
 score:sasoiScore05,
 
-background:"images/sasoi-score05-bg.png"
+background:"images/sasoi-score05-bg.webp"
 
 },
 
@@ -134,7 +134,7 @@ difficulty:"★★☆☆☆",
 
 score:sasoiScore06,
 
-background:"images/sasoi-score06-bg.png"
+background:"images/sasoi-score06-bg.webp"
 
 },
 
@@ -157,7 +157,7 @@ difficulty:"★★☆☆☆",
 
 score:sasoiScore07,
 
-background:"images/sasoi-score07-bg.png"
+background:"images/sasoi-score07-bg.webp"
 
 },
 
@@ -180,7 +180,7 @@ difficulty:"★★☆☆☆",
 
 score:sasoiScore08,
 
-background:"images/sasoi-score08-bg.png"
+background:"images/sasoi-score08-bg.webp"
 
 },
 
@@ -203,7 +203,7 @@ difficulty:"★★☆☆☆",
 
 score:sasoiScore09,
 
-background:"images/sasoi-score09-bg.png"
+background:"images/sasoi-score09-bg.webp"
 
 },
 
@@ -226,7 +226,7 @@ difficulty:"★★☆☆☆",
 
 score:sasoiScore10,
 
-background:"images/sasoi-score10-bg.png"
+background:"images/sasoi-score10-bg.webp"
 
 },
 
@@ -249,7 +249,7 @@ difficulty:"★★☆☆☆",
 
 score:sasoiScore11,
 
-background:"images/sasoi-score11-bg.png"
+background:"images/sasoi-score11-bg.webp"
 
 },
 
@@ -272,7 +272,7 @@ difficulty:"★★☆☆☆",
 
 score:sasoiScore12,
 
-background:"images/sasoi-score12-bg.png"
+background:"images/sasoi-score12-bg.webp"
 
 },
 
@@ -295,7 +295,7 @@ difficulty:"★★☆☆☆",
 
 score:sasoiScore13,
 
-background:"images/sasoi-score13-bg.png"
+background:"images/sasoi-score13-bg.webp"
 
 },
 
@@ -318,7 +318,7 @@ difficulty:"★★☆☆☆",
 
 score:sasoiScore14,
 
-background:"images/sasoi-score14-bg.png"
+background:"images/sasoi-score14-bg.webp"
 
 },
 
@@ -341,7 +341,7 @@ difficulty:"★★☆☆☆",
 
 score:sasoiScore15,
 
-background:"images/sasoi-score15-bg.png"
+background:"images/sasoi-score15-bg.webp"
 
 }
 
@@ -367,7 +367,7 @@ charts:[
 "score02",
 "score03"
 ],
-background:"images/sasoi-score16-bg.png"
+background:"images/sasoi-score16-bg.webp"
 },
 
 // ==========================================
@@ -385,7 +385,7 @@ charts:[
 "score06",
 "score08"
 ],
-background:"images/sasoi-score17-bg.png"
+background:"images/sasoi-score17-bg.webp"
 },
 
 // ==========================================
@@ -403,7 +403,7 @@ charts:[
 "score04",
 "score06"
 ],
-background:"images/sasoi-score18-bg.png"
+background:"images/sasoi-score18-bg.webp"
 },
 
 // ==========================================
@@ -421,7 +421,7 @@ charts:[
 "score07",
 "score05"
 ],
-background:"images/sasoi-score19-bg.png"
+background:"images/sasoi-score19-bg.webp"
 },
 
 // ==========================================
@@ -439,7 +439,7 @@ charts:[
 "score01",
 "score05"
 ],
-background:"images/sasoi-score20-bg.png"
+background:"images/sasoi-score20-bg.webp"
 },
 
 // ==========================================
@@ -457,7 +457,7 @@ charts:[
 "score02",
 "score08"
 ],
-background:"images/sasoi-score21-bg.png"
+background:"images/sasoi-score21-bg.webp"
 },
 
 // ==========================================
@@ -475,7 +475,7 @@ charts:[
 "score05",
 "score08"
 ],
-background:"images/sasoi-score22-bg.png"
+background:"images/sasoi-score22-bg.webp"
 },
 
 // ==========================================
@@ -493,7 +493,7 @@ charts:[
 "score05",
 "score03"
 ],
-background:"images/sasoi-score23-bg.png"
+background:"images/sasoi-score23-bg.webp"
 },
 
 // ==========================================
@@ -511,7 +511,7 @@ charts:[
 "score07",
 "score03"
 ],
-background:"images/sasoi-score24-bg.png"
+background:"images/sasoi-score24-bg.webp"
 },
 
 // ==========================================
@@ -529,7 +529,7 @@ charts:[
 "score01",
 "score06"
 ],
-background:"images/sasoi-score25-bg.png"
+background:"images/sasoi-score25-bg.webp"
 },
 
 // ==========================================
@@ -547,7 +547,7 @@ charts:[
 "score03",
 "score02"
 ],
-background:"images/sasoi-score26-bg.png"
+background:"images/sasoi-score26-bg.webp"
 },
 
 // ==========================================
@@ -565,7 +565,7 @@ charts:[
 "score01",
 "score05"
 ],
-background:"images/sasoi-score27-bg.png"
+background:"images/sasoi-score27-bg.webp"
 },
 
 // ==========================================
@@ -605,7 +605,7 @@ charts:[
 "score09",
 "score10"
 ],
-background:"images/sasoi-score28-bg.png"
+background:"images/sasoi-score28-bg.webp"
 },
 
 // ==========================================
@@ -670,7 +670,7 @@ charts:[
 "score04",
 "score05"
 ],
-background:"images/sasoi-score29-bg.png"
+background:"images/sasoi-score29-bg.webp"
 },
 
 // ==========================================
@@ -790,7 +790,7 @@ charts:[
 "score14",
 "score15"
 ],
-background:"images/sasoi-score30-bg.png"
+background:"images/sasoi-score30-bg.webp"
 }
 
 
@@ -807,7 +807,7 @@ difficulty: "★★★★★",
 charts: sasoiCombinedScoreList.find(function(scoreData) {
 return scoreData.id === "combined13";
 }).charts,
-background: "images/sasoi-score32-bg.png"
+background: "images/sasoi-score32-bg.webp"
 },
 {
 id: "combined18",
@@ -819,7 +819,7 @@ difficulty: "★★★★★",
 charts: sasoiCombinedScoreList.find(function(scoreData) {
 return scoreData.id === "combined14";
 }).charts,
-background: "images/sasoi-score33-bg.png"
+background: "images/sasoi-score33-bg.webp"
 },
 {
 id: "combined19",
@@ -831,7 +831,7 @@ difficulty: "★★★★★",
 charts: sasoiCombinedScoreList.find(function(scoreData) {
 return scoreData.id === "combined15";
 }).charts,
-background: "images/sasoi-score34-bg.png"
+background: "images/sasoi-score34-bg.webp"
 }
 
 );

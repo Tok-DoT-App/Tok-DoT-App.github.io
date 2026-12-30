@@ -36,16 +36,6 @@ box-sizing:border-box;
 
 background-color:#FFFFFF;
 
-/*
-
-* 初期背景
-*
-* JavaScriptで譜面選択時に
-* background-imageを上書きする。
-  */
-  background-image:
-  url("images/sasoi-seigaiha.png");
-
 background-repeat:repeat;
 
 background-position:center;
@@ -9818,7 +9808,7 @@ class="sasoi-debug-unlock-reset-btn"
   aria-hidden="true"
 >
   <img
-    src="images/wakasagi.png"
+    src="images/wakasagi.webp"
     alt=""
   >
 </div>
@@ -20518,7 +20508,7 @@ console.log(
 // =================================
 //
 // 釣果ケースの中へ
-// images/wakasagi.png を
+// images/wakasagi.webp を
 // 1匹ずつ投入する。
 //
 // 魚がケースに入った瞬間に
@@ -20616,7 +20606,7 @@ fish.className =
 "sasoi-catch-fish";
 
 fish.src =
-"images/wakasagi.png";
+"images/wakasagi.webp";
 
 fish.alt =
 "ワカサギ";
