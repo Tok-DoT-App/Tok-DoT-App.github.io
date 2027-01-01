@@ -81,8 +81,7 @@ rgba(
 
 
 /* =================================
-   青海波を少し薄くする
-   白い和紙を薄く重ねる
+   メニューの和柄を原色で表示（白いフィルターは0％）
 ================================= */
 
 .sasoi-panel::before{
@@ -104,7 +103,7 @@ rgba(
       255,
       255,
       255,
-      0.28
+      0
     );
 
   pointer-events:none;
@@ -1404,6 +1403,35 @@ rgba(70,40,0,0.24);
 
 }
 
+/* 右下と左上の亀甲柄。目地には地の金箔を残す。 */
+.sasoi-game::before,
+.sasoi-game::after{
+  content:"";
+  position:absolute;
+  pointer-events:none;
+  background:var(--sasoi-game-pattern, none) center / 350px auto repeat;
+  -webkit-mask:var(--sasoi-tiles) center / contain no-repeat;
+  mask:var(--sasoi-tiles) center / contain no-repeat;
+}
+
+/* 六角形28×32px、横30px・縦26px間隔で半列ずつずらす */
+.sasoi-game::before{
+  right:0;
+  bottom:0;
+  width:160px;
+  height:68px;
+  --sasoi-tiles:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 68'%3E%3Cpath fill='white' d='M70 -8l14 8v16l-14 8l-14-8v-16Z M100 -8l14 8v16l-14 8l-14-8v-16Z M130 -8l14 8v16l-14 8l-14-8v-16Z M160 -8l14 8v16l-14 8l-14-8v-16Z M85 18l14 8v16l-14 8l-14-8v-16Z M115 18l14 8v16l-14 8l-14-8v-16Z M145 18l14 8v16l-14 8l-14-8v-16Z M100 44l14 8v16l-14 8l-14-8v-16Z M130 44l14 8v16l-14 8l-14-8v-16Z M160 44l14 8v16l-14 8l-14-8v-16Z'/%3E%3C/svg%3E");
+}
+
+/* 左上は3・3・2枚。左枠まで亀甲柄を延長 */
+.sasoi-game::after{
+  left:0;
+  top:0;
+  width:112px;
+  height:60px;
+  --sasoi-tiles:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 112 60'%3E%3Cpath fill='white' d='M8 -12l14 8v16l-14 8l-14-8v-16Z M38 -12l14 8v16l-14 8l-14-8v-16Z M68 -12l14 8v16l-14 8l-14-8v-16Z M-7 14l14 8v16l-14 8l-14-8v-16Z M23 14l14 8v16l-14 8l-14-8v-16Z M53 14l14 8v16l-14 8l-14-8v-16Z M8 40l14 8v16l-14 8l-14-8v-16Z M38 40l14 8v16l-14 8l-14-8v-16Z'/%3E%3C/svg%3E");
+}
+
 /* リトライボタン */
 #sasoiRestartBtn{
 
@@ -1426,8 +1454,8 @@ rgba(70,40,0,0.24);
   background:
     linear-gradient(
       180deg,
-      #4fa3e3,
-      #2675b5
+      #499ddd, #2072b6 55%,
+      #185994
     );
 
   color:#ffffff;
@@ -1436,9 +1464,6 @@ rgba(70,40,0,0.24);
   justify-content:center;
   align-items:center;
 
-  box-shadow:
-    0 1px 3px
-    rgba(0,0,0,0.35);
 
   font-family:"Yuji Boku",serif;
 
@@ -1483,8 +1508,8 @@ rgba(70,40,0,0.24);
   background:
     linear-gradient(
       180deg,
-      #697681,
-      #4b5660
+      #7a8893, #54616d 55%,
+      #404d59
     );
 
   color:#ffffff;
@@ -1493,9 +1518,6 @@ rgba(70,40,0,0.24);
   justify-content:center;
   align-items:center;
 
-  box-shadow:
-    0 1px 3px
-    rgba(0,0,0,0.35);
 
   font-family:"Yuji Boku",serif;
 
@@ -1514,6 +1536,17 @@ rgba(70,40,0,0.24);
 
 }
 
+
+/* 光沢と押し込みは陰影だけで表現し、操作位置を固定する */
+#sasoiRestartBtn,
+.sasoi-back-btn{
+  box-shadow:inset 0 1px 1px #ffffff9c, inset 0 -2px 2px #08162655, 0 1px 3px #0006;
+  text-shadow:0 1px 1px #07162699;
+}
+#sasoiRestartBtn:active,
+.sasoi-back-btn:active{
+  box-shadow:inset 0 2px 3px #08162680, inset 0 -1px 1px #ffffff40;
+}
 
 /* 電動リール全般 */
 
@@ -1585,7 +1618,7 @@ rgba(70,40,0,0.24);
 
   border:
     2px solid
-    rgba(255,255,255,0.95);
+    rgba(201,247,255,0.95);
 
   border-radius:50%;
 
@@ -1596,7 +1629,7 @@ rgba(70,40,0,0.24);
   /* ★ 必ず穂先○の中心を基準にする */
   transform:
     translate(-50%,-50%)
-    scale(0.35);
+    scale(0.7);
 
   opacity:1;
 
@@ -1608,19 +1641,31 @@ rgba(70,40,0,0.24);
     rgba(255,255,255,0.95),
 
     0 0 10px
-    rgba(255,255,255,0.70),
-
-    0 0 18px
-    rgba(255,255,255,0.35);
+    rgba(112,221,255,0.65);
 
   animation:
     sasoiPerfectRipple
     0.3s
-    ease-out
+    linear
     forwards;
 
 }
 
+
+/* 波紋の中心にだけ、短い白い光を重ねる */
+.sasoi-perfect-ripple::before{
+  content:"";
+  position:absolute;
+  inset:3px;
+  border-radius:50%;
+  background:white;
+  animation:sasoiPerfectFlash 90ms ease-out forwards;
+}
+
+@keyframes sasoiPerfectFlash{
+  from{ opacity:0.95; transform:scale(1.35); }
+  to{ opacity:0; transform:scale(0.7); }
+}
 
 /* =================================
    外側へパーッと広がる
@@ -1636,7 +1681,7 @@ rgba(70,40,0,0.24);
 
     transform:
       translate(-50%,-50%)
-      scale(0.35);
+      scale(0.7);
 
     opacity:1;
 
@@ -1647,11 +1692,11 @@ rgba(70,40,0,0.24);
      穂先○を一度包む
   ----------------------------- */
 
-  25%{
+  15%{
 
     transform:
       translate(-50%,-50%)
-      scale(0.8);
+      scale(1.25);
 
     opacity:0.95;
 
@@ -1662,11 +1707,11 @@ rgba(70,40,0,0.24);
      外側へ広がる
   ----------------------------- */
 
-  55%{
+  40%{
 
     transform:
       translate(-50%,-50%)
-      scale(1.6);
+      scale(2.05);
 
     opacity:0.70;
 
@@ -1674,14 +1719,14 @@ rgba(70,40,0,0.24);
 
 
   /* -----------------------------
-     花火のように大きく広がる
+     ゆっくり広がりながら薄くなる
   ----------------------------- */
 
-  80%{
+  70%{
 
     transform:
       translate(-50%,-50%)
-      scale(2.3);
+      scale(2.65);
 
     opacity:0.35;
 
@@ -1768,12 +1813,15 @@ height:10px;
 ================================= */
 
 background:
-linear-gradient(
-to right,
-#5a0b0b 0%,
-#8a1717 35%,
-#b52d2d 55%,
-#c43a3a 100%
+var(
+  --sasoi-reel-body-gradient,
+  linear-gradient(
+    to right,
+    #5a0b0b 0%,
+    #8a1717 35%,
+    #b52d2d 55%,
+    #c43a3a 100%
+  )
 );
 
 
@@ -1932,12 +1980,15 @@ height:52px;
 ================================= */
 
 background:
-linear-gradient(
-to right,
-#5a0b0b 0%,
-#8a1717 35%,
-#b52d2d 55%,
-#c43a3a 100%
+var(
+  --sasoi-reel-body-gradient,
+  linear-gradient(
+    to right,
+    #5a0b0b 0%,
+    #8a1717 35%,
+    #b52d2d 55%,
+    #c43a3a 100%
+  )
 );
 
 
@@ -2006,6 +2057,15 @@ align-items:center;
 box-sizing:border-box;
 
 padding-top:2px;
+
+cursor:pointer;
+
+touch-action:none;
+
+user-select:none;
+
+-webkit-tap-highlight-color:
+transparent;
 
 /* =================================
 立体感
@@ -2476,7 +2536,17 @@ box-sizing: border-box;
 z-index: 0;
 
 
-background: #8a1717;
+background:
+var(
+  --sasoi-reel-body-gradient,
+  linear-gradient(
+    to right,
+    #5a0b0b 0%,
+    #8a1717 35%,
+    #b52d2d 55%,
+    #c43a3a 100%
+  )
+);
 
 
 }
@@ -2553,21 +2623,6 @@ transform: translateY(-2px);
 
 
 
-.sasoi-note-move{
-
-  animation:sasoiNoteMove 2.5s linear forwards;
-
-}
-
-
-@keyframes sasoiNoteMove{
-
-from{ transform:translateX(310px); }
-
-to{ transform:translateX(-40px); }
-
-}
-
 @keyframes sasoiPop{
 
   from{
@@ -2615,7 +2670,14 @@ to{ transform:translateX(-40px); }
   color:white;
 
   /* 通常時：侍ブルー */
-  background:#1E5AA8;
+  background:
+    radial-gradient(ellipse 72% 52% at 43% 5%, #ffffff4d, transparent 90%),
+    linear-gradient(#286cc0, #1E5AA8 50%, #124484) #1E5AA8;
+  box-shadow:
+    inset 0 2px 2px #ffffff66,
+    inset 0 -4px 5px #07295066,
+    0 2px 4px #26170655;
+  text-shadow:0 1px 2px #092b60;
 
   display:flex;
 
@@ -2650,7 +2712,9 @@ to{ transform:translateX(-40px); }
 .sasoi-touch.active{
 
   /* 押している間：明るいオレンジ系 */
-  background:#F4B942;
+  background:linear-gradient(#e79824, #F4B942 55%, #ffcd63) #F4B942;
+  box-shadow:inset 0 3px 5px #873c0066, inset 0 -1px 2px #fff6c280;
+  text-shadow:0 1px 2px #8b4200;
 
 
   /* 光彩を一時停止（検証用） */
@@ -3139,6 +3203,28 @@ to{ transform:translateX(-40px); }
       rgba(20, 75, 150, 0.98)
     );
 
+}
+
+@media (prefers-reduced-motion: no-preference){
+  .sasoi-judgement-display.perfect{
+    animation:sasoiPerfectPop 100ms ease-out;
+  }
+}
+
+@keyframes sasoiPerfectPop{
+  0%{ transform:translateX(-50%) scale(0.85); }
+  50%{ transform:translateX(-50%) scale(1.15); }
+  100%{ transform:translateX(-50%) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce){
+  .sasoi-perfect-ripple::before{ content:none; }
+  .sasoi-perfect-ripple{ animation-name:sasoiPerfectFade; }
+}
+
+@keyframes sasoiPerfectFade{
+  from{ opacity:0.8; }
+  to{ opacity:0; }
 }
 
 
@@ -3652,6 +3738,66 @@ to{ transform:translateX(-40px); }
    同時フェードイン
 ================================= */
 
+/* ひと続きの白い霞。上段に番号、下段に譜面名を乗せる */
+.sasoi-score-name{
+  display:grid;
+  grid-template-columns:max-content auto;
+}
+.sasoi-score-name .sasoi-score-number{
+  grid-column:1;
+  position:relative;
+  top:-4px;
+}
+.sasoi-score-name .sasoi-score-title{
+  grid-column:1 / -1;
+  position:relative;
+  top:-1px;
+}
+.sasoi-score-name::before,
+.sasoi-score-name::after{
+  content:"";
+  position:absolute;
+  z-index:-1;
+  left:-8px;
+  right:-4px;
+  opacity:0;
+  transition:opacity 350ms ease-in-out;
+}
+/* 上段は番号の列だけに合わせ、文字の右に4px残す */
+.sasoi-score-name::after{
+  grid-column:1 / 2;
+  left:-5px;
+  bottom:17px;
+  height:7px;
+  border-radius:4px;
+  background:white;
+}
+/* くびれは固定し、下段の左端を2px延長 */
+.sasoi-score-name::before{
+  bottom:-1px;
+  height:25px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25'%3E%3Cpath fill='white' d='M27 7a5.5 5.5 0 0 0 0 11v4H13v-4a5.5 5.5 0 0 0 0-11Z'/%3E%3Cline x1='10' x2='100%25' y1='21.5' y2='21.5' transform='translate(-3.5 0)' stroke='white' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+
+/* 中央タイトル終了の1秒前から500msで霞を表示する */
+.sasoi-game{
+  --sasoi-center-title-time:6000ms;
+}
+.sasoi-game:has(.sasoi-score-title-animation.with-kasumi) .sasoi-score-name::before,
+.sasoi-game:has(.sasoi-score-title-animation.with-kasumi) .sasoi-score-name::after{
+  animation:sasoiScoreCornerFadeIn 500ms ease-in-out
+    calc(var(--sasoi-center-title-time) - 1000ms) forwards;
+}
+.sasoi-game:has(.with-kasumi.is-paused) .sasoi-score-name::before,
+.sasoi-game:has(.with-kasumi.is-paused) .sasoi-score-name::after{
+  animation-play-state:paused;
+}
+.sasoi-score-name.is-visible::before,
+.sasoi-score-name.is-visible::after{
+  opacity:1;
+  transition-duration:0s;
+}
+
 .sasoi-score-name.is-visible
 .sasoi-score-number,
 
@@ -3804,7 +3950,7 @@ to{ transform:translateX(-40px); }
 
   animation:
     sasoiScoreTitleCenterShow
-    6000ms
+    var(--sasoi-center-title-time)
     ease-in-out
     forwards;
 
@@ -4421,7 +4567,9 @@ top:
 
   box-sizing:border-box;
 
-  background:#000000;
+  background:
+    linear-gradient(to bottom, #ffffff12, #ffffff38 12%, #ffffff0a 36%, transparent 65%, #0006)
+    #0c0b0b;
 
   border-radius:1px;
 
@@ -4479,7 +4627,9 @@ top:
 
   box-sizing:border-box;
 
-  background:#000000;
+  background:
+    linear-gradient(to bottom, #ffffff12, #ffffff38 12%, #ffffff0a 36%, transparent 65%, #0006)
+    #0c0b0b;
 
   border-radius:1px;
 
@@ -4579,8 +4729,10 @@ top:
     linear-gradient(
       to bottom,
       rgba(255,255,255,0.32) 0%,
-      rgba(255,255,255,0.08) 25%,
-      transparent 45%
+      rgba(255,255,255,0.48) 12%,
+      transparent 42%,
+      transparent 66%,
+      rgba(35,12,0,0.23) 100%
     ),
     #4DA6FF;
 
@@ -4599,8 +4751,10 @@ top:
     linear-gradient(
       to bottom,
       rgba(255,255,255,0.32) 0%,
-      rgba(255,255,255,0.08) 25%,
-      transparent 45%
+      rgba(255,255,255,0.48) 12%,
+      transparent 42%,
+      transparent 66%,
+      rgba(35,12,0,0.23) 100%
     ),
     #63D66B;
 
@@ -4619,8 +4773,10 @@ top:
     linear-gradient(
       to bottom,
       rgba(255,255,255,0.34) 0%,
-      rgba(255,255,255,0.08) 25%,
-      transparent 45%
+      rgba(255,255,255,0.48) 12%,
+      transparent 42%,
+      transparent 66%,
+      rgba(35,12,0,0.23) 100%
     ),
     #FFE45C;
 
@@ -4639,8 +4795,10 @@ top:
     linear-gradient(
       to bottom,
       rgba(255,255,255,0.34) 0%,
-      rgba(255,255,255,0.08) 25%,
-      transparent 45%
+      rgba(255,255,255,0.48) 12%,
+      transparent 42%,
+      transparent 66%,
+      rgba(35,12,0,0.23) 100%
     ),
     #FF9D3D;
 
@@ -4659,8 +4817,10 @@ top:
     linear-gradient(
       to bottom,
       rgba(255,255,255,0.36) 0%,
-      rgba(255,255,255,0.08) 25%,
-      transparent 45%
+      rgba(255,255,255,0.48) 12%,
+      transparent 42%,
+      transparent 66%,
+      rgba(35,12,0,0.23) 100%
     ),
     #FF4D4D;
 
@@ -7110,366 +7270,68 @@ black
 
 }
 
-/* =================================
-◎ ハンコをポンッと押す
-================================= */
-
+/* 横判本体と印影の中心・傾きは共通。印影は接地後に残す。 */
 .sasoi-clear-stamp.show{
-
-animation:
-sasoiClearStampShow
-0.55s
-cubic-bezier(
-0.16,
-1.25,
-0.35,
-1
-)
-forwards;
-
+  opacity:1;
+  transform:translate(-50%,-50%) rotate(-8deg);
 }
-
-/* =================================
-◎ ポンッ
-================================= */
-
-@keyframes sasoiClearStampShow{
-
-0%{
-
-opacity:0;
-
-transform:
-translate(
--50%,
--50%
-)
-rotate(-8deg)
-scale(1.45);
-
+.sasoi-stamp-tool{
+  position:fixed;
+  left:50%;
+  top:122px;
+  width:210px;
+  height:60px;
+  transform:translate(-50%,-50%) rotate(-8deg);
+  perspective:1000px;
+  pointer-events:none;
+  z-index:10000;
 }
-
-35%{
-
-opacity:1;
-
-transform:
-translate(
--50%,
--50%
-)
-rotate(-8deg)
-scale(0.92);
-
+.sasoi-stamp-block{
+  position:absolute;
+  inset:0;
+  transform-origin:100% 50% 0;
+  transform-style:preserve-3d;
+  border-radius:8px;
+  background:#90241a;
 }
-
-55%{
-
-opacity:1;
-
-transform:
-translate(
--50%,
--50%
-)
-rotate(-8deg)
-scale(1.04);
-
+.sasoi-stamp-side,.sasoi-stamp-wood{
+  position:absolute;
+  inset:0;
+  border-radius:8px;
+  box-shadow:inset 0 0 1px #2c1209;
 }
-
-75%{
-
-opacity:1;
-
-transform:
-translate(
--50%,
--50%
-)
-rotate(-8deg)
-scale(0.98);
-
+.sasoi-stamp-wood{
+  transform:translateZ(9px);
+  border:1px solid #45200f;
+  background:
+    repeating-linear-gradient(3deg,#ffe9ac0a 0 1px,transparent 1px 4px),
+    repeating-radial-gradient(ellipse 190px 12px at 24% 62%,#49170022 0 1px,transparent 2px 5px),
+    linear-gradient(170deg,#bf753c,#8b4923 40%,#5d2915 87%,#73381c);
+  box-shadow:inset 0 2px 2px #ffdb9d85,inset 0 -2px 1px #401a08;
 }
-
-100%{
-
-opacity:1;
-
-transform:
-translate(
--50%,
--50%
-)
-rotate(-8deg)
-scale(1);
-
+.sasoi-stamp-wood::before{
+  content:"";
+  position:absolute;
+  inset:6px;
+  border:1px solid #d79b57;
+  border-radius:4px;
+  box-shadow:0 1px #321607;
 }
-
+.sasoi-stamp-wood::after{
+  content:"";
+  position:absolute;
+  left:50%;
+  top:50%;
+  transform:translate(-47%,-44%);
+  width:62px;
+  height:58px;
+  background:radial-gradient(ellipse,#1f0901c9,transparent 70%);
 }
-
-
-
-/* =================================
-テン
-サプライズ表示
-================================= */
-
-.sasoi-ten-surprise{
-
-position:absolute;
-
-right:28px;
-
-top:114px;
-
-width:78px;
-
-height:78px;
-
-display:flex;
-
-align-items:center;
-
-justify-content:center;
-
-z-index:3;
-
-pointer-events:none;
-
-opacity:0;
-
-transform:
-scale(0.55)
-translateY(10px);
-
-transition:
-opacity 0.12s ease,
-transform 0.18s ease;
-
-}
-
-/* =================================
-テン表示
-================================= */
-
-.sasoi-ten-surprise.show{
-
-opacity:1;
-
-transform:
-scale(1)
-translateY(0);
-
-}
-
-/* =================================
-テンの顔
-================================= */
-
-.sasoi-ten-face{
-
-display:flex;
-
-align-items:center;
-
-justify-content:center;
-
-gap:1px;
-
-/* ★ 小さめの白いテン */
-
-font-size:0.88rem;
-
-color:white;
-
-font-family:
-system-ui,
--apple-system,
-BlinkMacSystemFont,
-sans-serif;
-
-/* ★ 白文字を少し浮かせる */
-
-text-shadow:
-0 0 3px rgba(0,0,0,0.45),
-0 1px 2px rgba(0,0,0,0.35);
-
-}
-
-/* =================================
-左右
-================================= */
-
-.sasoi-ten-left,
-.sasoi-ten-right{
-
-display:flex;
-
-align-items:center;
-
-gap:0;
-
-}
-
-/* =================================
-目
-================================= */
-
-.sasoi-ten-eye{
-
-display:inline-block;
-
-position:relative;
-
-top:-1px;
-
-transform-origin:center;
-
-animation:
-sasoiTenEyeBlink
-11s
-infinite;
-
-}
-
-/* =================================
-まばたき
-================================= */
-
-@keyframes sasoiTenEyeBlink{
-
-0%,
-12%,
-15%,
-63%,
-66%,
-69%,
-72%,
-100%{
-
-
-transform:
-  scaleY(1);
-
-
-}
-
-13%,
-64%,
-70%{
-
-
-transform:
-  scaleY(.08);
-
-
-}
-
-}
-
-/* =================================
-サプライズ登場
-「びっくり！」と飛び出す
-================================= */
-
-.sasoi-ten-surprise.surprise{
-
-animation:
-sasoiTenSurprisePop
-0.48s
-cubic-bezier(
-0.18,
-0.88,
-0.32,
-1.28
-);
-
-}
-
-/* =================================
-びっくり登場アニメーション
-================================= */
-
-@keyframes sasoiTenSurprisePop{
-
-/* -------------------------------
-完全に隠れている
-------------------------------- */
-
-0%{
-
-
-opacity:0;
-
-transform:
-  scale(0.25)
-  translateY(18px);
-
-
-}
-
-/* -------------------------------
-一気に飛び出す
-------------------------------- */
-
-28%{
-
-
-opacity:1;
-
-transform:
-  scale(1.18)
-  translateY(-5px);
-
-
-}
-
-/* -------------------------------
-ちょっと跳ね返る
-------------------------------- */
-
-48%{
-
-
-opacity:1;
-
-transform:
-  scale(0.92)
-  translateY(3px);
-
-
-}
-
-/* -------------------------------
-もう一度少しだけ跳ねる
-------------------------------- */
-
-68%{
-
-
-transform:
-  scale(1.06)
-  translateY(-2px);
-
-
-}
-
-/* -------------------------------
-落ち着く
-------------------------------- */
-
-100%{
-
-
-opacity:1;
-
-transform:
-  scale(1)
-  translateY(0);
-
-
-}
-
+.sasoi-stamp-ring{
+  position:absolute;
+  left:50%;
+  top:50%;
+  border-radius:50%;
 }
 
 /* ------------------------　誘いの名人インフォメーションCSS　------------------------ */
@@ -8120,6 +7982,7 @@ let sasoiIndex = 0;
 let sasoiPlayTimer = null;
 
 let sasoiPlaySessionId = 0;
+let sasoiClearedSession = null;
 
 // -------------------------------
 // 一時停止ボタン
@@ -8136,6 +7999,40 @@ let sasoiPlayTimerStartedAt = null;
 let sasoiPlayTimerDelay = null;
 
 let sasoiPlayTimerRemaining = null;
+// 310px → -40px を2.5秒で移動する共通の譜面。
+const SASOI_NOTE_DURATION = 2500;
+const SASOI_PX_PER_MS = 350 / SASOI_NOTE_DURATION;
+let sasoiTrack = null;
+
+// 先読みは選択中と前後だけ。表示の切り替えは従来の譜面選択処理に任せる。
+const sasoiBackgrounds = new Map();
+function prepareSasoiBackgrounds(index, neighbors = true){
+  if(sasoiPlaying || !document.getElementById("sasoiToggleBtn")?.checked) return;
+  const count = sasoiScoreList.length;
+  if(index < 0 || index >= count) return;
+
+  const urls = (neighbors ? [0, 1, -1] : [0]).map(offset =>
+    sasoiScoreList[(index + offset + count) % count].background
+  );
+  for(const url of sasoiBackgrounds.keys()){
+    if(!urls.includes(url)) sasoiBackgrounds.delete(url);
+  }
+  urls.forEach((url, i)=>{
+    if(!url || sasoiBackgrounds.has(url)) return;
+    const image = new Image();
+    image.decoding = "async";
+    if(i !== 0) image.fetchPriority = "low";
+    image.onerror = ()=>{
+      if(sasoiBackgrounds.get(url) === image) sasoiBackgrounds.delete(url);
+    };
+    sasoiBackgrounds.set(url, image);
+    image.src = url;
+  });
+
+  // 大きな画像をまとめて展開せず、表示予定の1枚だけを準備する。
+  const target = sasoiBackgrounds.get(urls[0]);
+  if(target?.decode) target.decode().catch(()=>{});
+}
 
 // -------------------------------
 // 初期表示生成
@@ -8148,7 +8045,7 @@ function initSasoiNoMeijin(){
 // false : 非表示（完成版）
 // =================================
 
-const SASOI_DEBUG_MODE = true;
+const SASOI_DEBUG_MODE = false;
 
 
 // -------------------------------
@@ -8313,6 +8210,7 @@ let sasoiHitAnimating = false;
 // 現在選択中の譜面
 // ==========================================
 
+const sasoiSelectionKey = "sasoiLastSelectedScoreId";
 let sasoiSelectedScoreIndex = 0;
 
 let sasoiScore =
@@ -8427,6 +8325,13 @@ hideSasoiMenuUnlockMessage();
 
 sasoiSelectedScoreIndex =
 index;
+
+// 手動選択とクリア後の自動移動を共通で記憶する。
+try{
+  localStorage.setItem(sasoiSelectionKey, selectedScore.id);
+}catch(error){
+  console.warn("選択した誘技を保存できませんでした", error);
+}
 
 // =================================
 // ◎ 組み合わせ譜面か判定
@@ -9456,9 +9361,10 @@ class="sasoi-debug-unlock-reset-btn"
         </button>
 
         <div class="sasoi-info-panel" hidden>
-          <p>ワカサギシーズン到来、湖のドーム船を舞台に、</p>
+          <p>湖のドーム船で、ワカサギを誘ってみましょう！</p>
 
-          <p>釣り穴に流れてくる「●」「○」「ー」のタイミングに合わせて、タップボタンで、誘技を刻みましょう。</p>
+          <p>メニューの<strong>▲▼</strong>や誘技名の上下スワイプで誘技を選びます。誘技名をタップすると次へ進みます。</p>
+          <p>スタートしたら、釣り穴を流れる「●」「○」「ー」に合わせて、青いタップボタンで誘技を刻みましょう。</p>
 
           <h4>● の操作</h4>
           <p>「●」が穂先に来たタイミングで、<strong>指を置く（タップ）</strong>。</p>
@@ -9532,11 +9438,11 @@ class="sasoi-debug-unlock-reset-btn"
         </button>
 
         <div class="sasoi-info-panel" hidden>
-          <p>高めた魚の興味を、釣果につなげていきます。</p>
+          <p>興味ゲージが<strong>160以上</strong>になったら、アワセでHITを狙いましょう。成功したときの釣果は、ゲージの数値で決まります。</p>
 
           <div class="sasoi-info-catch">
-            <p><strong>興味ゲージ 160以上</strong><br>シングル！＝1匹</p>
-            <p><strong>興味ゲージ 180以上</strong><br>ダブル！！＝2匹</p>
+            <p><strong>興味ゲージ 160〜189</strong><br>シングル！＝1匹</p>
+            <p><strong>興味ゲージ 190〜199</strong><br>ダブル！！＝2匹</p>
             <p><strong>興味ゲージ 200以上</strong><br>トリプル！！！＝3匹</p>
           </div>
 
@@ -9555,12 +9461,15 @@ class="sasoi-debug-unlock-reset-btn"
         </button>
 
         <div class="sasoi-info-panel" hidden>
-          <p>各誘技の条件をクリアすると、その誘技に<strong>「誘技クリア」</strong>の印が付きます。</p>
-
-          <p>クリアした誘技を確認しながら、すべての誘技制覇を目指しましょう！</p>
-
-          <p>クリア後のやり込み要素もあります。<br>
-          それぞれの誘技のハイスコアを目指しましょう！！</p>
+          <p>1回のプレイで目標の釣果に届くと、<strong>「誘技クリア」</strong>の印が付きます。</p>
+          <ul>
+            <li>段重系・誘挟系・誘連系は各誘技で2匹以上</li>
+            <li>秘伝系は各誘技で6匹以上</li>
+            <li>熟誘技・誘名人は誘技ごとに50匹・100匹・200匹のいずれか</li>
+          </ul>
+          <p>同じグループの誘技をすべてクリアすると、次のグループが解放されます。未解放の誘技を選ぶと、解放条件を確認できます。</p>
+          <p>クリア後に「戻る」でメニューに戻ると、横判が押されて次の誘技へ移ります。途中でタップすると、自動移動を止められます。</p>
+          <p>最後の誘技や、端末で視差効果などの動きを減らす設定を有効にしているときは、自動移動しません。</p>
         </div>
       </section>
 
@@ -9573,14 +9482,8 @@ class="sasoi-debug-unlock-reset-btn"
         </button>
 
         <div class="sasoi-info-panel" hidden>
-          <p>誘技中は、<strong>釣り穴付近をタップすると、一時停止ボタンが出現します。</strong></p>
-
-          <p>一時停止ボタンをタップして停止。<br>
-          または、釣り穴中央をタップすれば即一時停止できます。</p>
-
-          <p>お好きな方をお使いください。</p>
-
-          <p>再開ボタン▶をタップして、続きから誘技できます。</p>
+          <p>音符が流れる緑の釣り穴をタップすると、中央に<strong>Ⅱ</strong>が約2秒間表示されます。表示中に<strong>Ⅱ</strong>をタップすると一時停止します。</p>
+          <p><strong>▶</strong>をタップすると、続きから再開できます。</p>
         </div>
       </section>
 
@@ -9606,6 +9509,7 @@ class="sasoi-debug-unlock-reset-btn"
               <p>誘技のタイトルには、<strong>その誘技をプレイするためのヒント</strong>が隠されています。</p>
 
               <p>プレイ前にタイトルにも注目してみてください。</p>
+              <p>最後に選んだ誘技はこの端末に記憶され、次回もその誘技が表示されます。クリア後に自動で移った誘技も対象です。</p>
             </div>
           </section>
 
@@ -9618,14 +9522,25 @@ class="sasoi-debug-unlock-reset-btn"
             </button>
 
             <div class="sasoi-info-panel sasoi-info-sub-panel" hidden>
-              <p>誘技開始から<strong>10秒以内なら、プレイ位置を移動可能</strong>。</p>
+              <p>誘技開始から<strong>10秒間</strong>は、青いタップボタンを指でドラッグして移動できます。</p>
 
               <ul>
                 <li>タップしやすい位置への移動</li>
                 <li>苦手な方の手に持ち替えてプレイする<br>セルフ鍛錬機能（笑）</li>
               </ul>
+            </div>
+          </section>
 
-              <p><strong>ボタンに隠れてたテンちゃんもびっくり!？</strong></p>
+          <section class="sasoi-info-subsection">
+            <button type="button" class="sasoi-info-accordion sasoi-info-sub-accordion"
+              aria-expanded="false">
+              <span>🎨 電動リールの色替え</span>
+              <span class="sasoi-info-arrow">＋</span>
+            </button>
+
+            <div class="sasoi-info-panel sasoi-info-sub-panel" hidden>
+              <p>ゲーム画面左下の<strong>電動リール本体</strong>をタップしてみましょう。タップするたびに色が変わり、全20色を順番に楽しめます。</p>
+              <p>選んだ色はこの端末に保存され、次回も同じ色で遊べます。</p>
             </div>
           </section>
 
@@ -9638,7 +9553,7 @@ class="sasoi-debug-unlock-reset-btn"
             </button>
 
             <div class="sasoi-info-panel sasoi-info-sub-panel" hidden>
-              <p>各誘技ハイスコアは、<strong>ダブルタップでリセット</strong>可能。</p>
+              <p>興味ゲージと釣果のハイスコアは、誘技ごとに記録されます。リセットしたい方の<strong>「HIGH」をダブルタップ</strong>してください。</p>
 
               <p>自己ベストの達成感を、もう一度。</p>
 
@@ -9674,7 +9589,7 @@ class="sasoi-debug-unlock-reset-btn"
               <p><strong>誘技に納得がいかなかったとき。</strong></p>
               <p><strong>「アワセ」に失敗したとき。</strong></p>
 
-              <p>そんなときは、リトライ。</p>
+              <p>そんなときは「リトライ」で、同じ誘技を最初からやり直せます。</p>
 
               <p><strong>気持ち良い誘技のために、何度でもリトライ（笑）</strong></p>
             </div>
@@ -9720,7 +9635,7 @@ class="sasoi-debug-unlock-reset-btn"
           <div class="sasoi-info-warning">
             <strong>⚠ 注意！</strong>
             <p>全履歴リセットボタンをタップすると、確認画面が表示されます。</p>
-            <p>確認画面で「リセット」を選ぶと、各ハイスコアと誘技クリアの記録が消去されます。</p>
+            <p>確認画面で「リセット」を選ぶと、すべての誘技のハイスコアとクリア・解放の記録が消えます。最後に選んだ誘技と電動リールの色は残ります。</p>
           </div>
 
           <p>あなたの思い出は消えませんが、記録をリセットして、初心に戻って誘技することができます。</p>
@@ -9779,7 +9694,6 @@ class="sasoi-debug-unlock-reset-btn"
   class="sasoi-game"
   id="sasoiGame"
 >
-
 
 <!--
 <div 
@@ -10166,51 +10080,6 @@ id="sasoiFlow">
 </div>
 
 
-<!-- =================================
-     テン
-     サプライズ表示
-================================= -->
-
-<div
-  class="sasoi-ten-surprise"
-  id="sasoiTenSurprise"
->
-
-  <div
-    class="sasoi-ten-face"
-  >
-
-
-<div class="sasoi-ten-left">
-
-  <span
-    class="sasoi-ten-eye"
-  >⦿</span>
-
-  <span>＞</span>
-
-</div>
-
-
-<span>・</span>
-
-
-<div class="sasoi-ten-right">
-
-  <span>＜</span>
-
-  <span
-    class="sasoi-ten-eye"
-  >⦿</span>
-
-</div>
-
-
-  </div>
-
-</div>
-
-
 <div
 class="sasoi-touch"
 id="sasoiTouch">
@@ -10407,6 +10276,18 @@ id="sasoiTouch">
 // メニューの譜面名を更新
 // ------------------------------------
 
+// メニュー生成後にIDから復元。未保存・廃止済みの誘技は先頭のまま。
+let savedScoreId;
+try{
+  savedScoreId = localStorage.getItem(sasoiSelectionKey);
+}catch(error){
+  console.warn("前回の誘技を読み込めませんでした", error);
+}
+if(savedScoreId){
+  const savedIndex = sasoiScoreList.findIndex(score => score.id === savedScoreId);
+  if(savedIndex >= 0) setSasoiSelectedScore(savedIndex);
+}
+
 updateSasoiScoreSelectDisplay();
 
 // ==========================================
@@ -10446,6 +10327,53 @@ updateSasoiGaugeHighScoreDisplay();
 //   次の譜面が下から入る
 //
 // ==========================================
+
+// 今回クリアして戻った時だけ押印。途中で操作したら自動選択を取り消す。
+function playSasoiMenuClear(){
+  const stamp = document.getElementById("sasoiScoreSelectClear");
+  const text = document.querySelector(".sasoi-score-select-text");
+  if(!stamp?.classList.contains("show") || !text || !stamp.animate ||
+     window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+  const session = sasoiPlaySessionId;
+  const index = sasoiSelectedScoreIndex;
+  stamp.style.animation = "none";
+  stamp.style.transition = "none";
+  const cover = playSasoiWoodStamp(stamp, true);
+  let slide, mark;
+  function stop(){
+    document.removeEventListener("pointerdown", stop, true);
+    document.removeEventListener("click", stop, true);
+    cover.remove();
+    slide?.cancel();
+    mark?.cancel();
+    stamp.style.animation = "";
+    stamp.style.transition = "";
+  }
+  document.addEventListener("pointerdown", stop, true);
+  document.addEventListener("click", stop, true);
+  cover.addEventListener("sasoi-stamp-ended", () => {
+    if(index + 1 >= sasoiScoreList.length || session !== sasoiPlaySessionId) return stop();
+    const out = {delay:450, duration:420, easing:"ease-in", fill:"forwards"};
+    mark = stamp.animate([{translate:"0 0",opacity:1},{translate:"0 -18px",opacity:0}], out);
+    slide = text.animate([{translate:"0 0",opacity:1},{translate:"0 -18px",opacity:0}], out);
+    slide.onfinish = () => {
+      if(session !== sasoiPlaySessionId || index !== sasoiSelectedScoreIndex ||
+         !stamp.getClientRects().length) return stop();
+      setSasoiSelectedScore(index + 1);
+      updateSasoiScoreSelectDisplay();
+      updateSasoiGaugeHighScoreDisplay();
+      updateSasoiGameScoreDisplay();
+      const enter = [{translate:"0 18px",opacity:0},{translate:"0 0",opacity:1}];
+      const timing = {duration:560, easing:"ease-out"};
+      slide.cancel();
+      mark.cancel();
+      slide = text.animate(enter, timing);
+      if(stamp.classList.contains("show")) mark = stamp.animate(enter, timing);
+      slide.onfinish = stop;
+    };
+  }, {once:true});
+}
 
 function changeSasoiScore(
   direction
@@ -10538,6 +10466,9 @@ function changeSasoiScore(
 
   }
 
+
+  // 選択表示が切り替わる220msの間に次の背景を準備する。
+  prepareSasoiBackgrounds(nextIndex);
 
   // ----------------------------------------
   // 現在のアニメーションを解除
@@ -11120,6 +11051,35 @@ scoreSelectElement.addEventListener(
 }
 
 
+// 帯の再生位置に合わせて、判定前に表示対象を更新する。
+function updateSasoiTrack(frameTime){
+  const track = sasoiTrack;
+  if(!track || sasoiPaused) return;
+
+  const strip = track.element;
+  if(track.animation){
+    track.elapsed = track.animation.currentTime ?? 0;
+  }else{
+    // Web Animations API がない環境では従来の移動方式を維持。
+    if(track.frameTime !== null){
+      track.elapsed += frameTime - track.frameTime;
+    }
+    track.frameTime = frameTime;
+    const x = 310 - track.elapsed * SASOI_PX_PER_MS;
+    strip.style.transform = "translateX(" + x + "px)";
+  }
+
+  // 表示順に、従来の終点（-40px）を過ぎた音符だけ外す。
+  while(strip.firstElementChild &&
+        track.elapsed >= Number(strip.firstElementChild.dataset.exitTime)){
+    strip.firstElementChild.remove();
+  }
+
+  if(sasoiIndex < track.entries.length &&
+     track.entries[sasoiIndex].time <= track.elapsed){
+    playNextSasoiNote(sasoiPlaySessionId);
+  }
+}
 // -------------------------------
 // 次の譜面表示
 // -------------------------------
@@ -11161,6 +11121,9 @@ if(
 sasoiIndex >=
 sasoiScore.length
 ){
+sasoiTrack?.animation?.cancel();
+if(sasoiTrack) sasoiTrack.element.remove();
+sasoiTrack = null;
 
 console.log(
 "譜面終了"
@@ -11638,83 +11601,53 @@ return;
 
 }
 
-// =================================
-// 現在の譜面を取得
-// =================================
+// 最初の音符を基準に、表示前に全音符の相対位置を確定する。
+if(sasoiIndex === 0){
+  const flow = document.getElementById("sasoiFlow");
+  if(!flow) return;
 
-const note =
-sasoiScore[
-sasoiIndex
-];
-
-// =================================
-// 現在の譜面を表示
-// =================================
-
-createSasoiNote(
-note
-);
-
-sasoiIndex++;
-
-// =================================
-// 次の音符までの間隔計算
-// =================================
-
-let nextDelay =
-500;
-
-if(
-sasoiIndex <
-sasoiScore.length
-){
-
-const nextNote =
-sasoiScore[
-sasoiIndex
-];
-
-nextDelay =
-nextNote.time -
-note.time;
-
-// ---------------------------------
-// 念のため0以下にはしない
-// ---------------------------------
-
-if(
-nextDelay <
-1
-){
-
-
-nextDelay =
-  1;
-
-
+  const origin = sasoiScore[0].time;
+  const entries = sasoiScore.map(note => {
+    const time = note.time - origin;
+    return {time, left: time * SASOI_PX_PER_MS};
+  });
+  const element = document.createElement("div");
+  element.style.position = "absolute";
+  element.style.transform = "translateX(310px)";
+  flow.replaceChildren(element);
+  // 表示と判定で同じ時計を使う。最終音符が画面を抜けるまで等速移動。
+  const duration = entries[entries.length - 1].time + SASOI_NOTE_DURATION;
+  const endX = 310 - duration * SASOI_PX_PER_MS;
+  const animation = typeof element.animate === "function"
+    ? element.animate([
+        {transform:"translateX(310px)"},
+        {transform:"translateX(" + endX + "px)"}
+      ], {duration, easing:"linear", fill:"forwards"})
+    : null;
+  if(sasoiPaused && animation) animation.pause();
+  sasoiTrack = {element, entries, animation, elapsed:0, frameTime:null,
+    inputSince:performance.now()};
 }
 
+const track = sasoiTrack;
+if(!track) return;
+
+// 未来の音符は判定対象に入れない。描画が遅れても帯上の位置は固定。
+while(sasoiIndex < sasoiScore.length){
+  const entry = track.entries[sasoiIndex];
+  if(entry.time > track.elapsed) return;
+  if(track.elapsed < entry.time + SASOI_NOTE_DURATION){
+    createSasoiNote(sasoiScore[sasoiIndex], entry);
+  }
+  sasoiIndex++;
 }
 
-else{
+// 最終音符の後は従来どおり3秒で終了判定・次の譜面へ。
+const nextDelay = 3000;
 
 // ---------------------------------
-// 最後の音符
+// 譜面終了タイマー
 // ---------------------------------
-//
-// 最後の音符が画面を
-// 流れ切るまで待つ
-//
-// ---------------------------------
-
-nextDelay =
-3000;
-
-}
-
-// =================================
-// 次の音符を生成
-// =================================
 //
 // 現在のプレイセッションIDを
 // タイマーへ渡す。
@@ -11851,7 +11784,7 @@ sasoiDebugText.fish;
 // 音符生成
 // -------------------------------
 
-function createSasoiNote(note){
+function createSasoiNote(note, entry){
 
 if(SASOI_DEBUG_MODE){
 
@@ -11862,12 +11795,6 @@ updateSasoiDebug();
 
 }
 
-const flow =
-document.getElementById(
-"sasoiFlow"
-);
-
-if(!flow) return;
 
 const span =
 document.createElement("span");
@@ -12112,58 +12039,16 @@ span.style.visibility =
 // 初期位置
 // =================================
 
-span.style.left =
-"0px";
-
-span.dataset.hit =
-"false";
-
-// =================================
-// 移動開始
-// =================================
-
-span.classList.add(
-"sasoi-note-move"
-);
-
-flow.appendChild(span);
-
-// =================================
-// CSSアニメーション終了時に削除
-// =================================
-//
-// setTimeout(3000) は使用しない。
-// animationendを使用することで
-// 一時停止時も音符を途中で削除しない。
-// =================================
-
-span.addEventListener(
-"animationend",
-function(){
-
-if(!span.parentNode){
-return;
-}
-
-span.remove();
-
-console.log(
-"🎵 譜面アニメーション終了：音符削除",
-span.dataset.id,
-span.dataset.type
-);
-
-},
-{
-once:true
-}
-);
+span.style.left = entry.left + "px";
+span.dataset.exitTime = entry.time + SASOI_NOTE_DURATION;
+span.dataset.hit = "false";
+sasoiTrack.element.appendChild(span);
 
 // =================================
 // デバッグ
 // =================================
 
-console.log(
+if(SASOI_DEBUG_MODE) console.log(
 "生成音符",
 span.dataset.id,
 span.dataset.type
@@ -12739,7 +12624,7 @@ function addSasoiInterest(judgement){
     addValue <= 0
   ){
 
-    console.log(
+    if(SASOI_DEBUG_MODE) console.log(
       "興味ゲージ加算なし",
       judgement
     );
@@ -12858,7 +12743,7 @@ function addSasoiInterest(judgement){
   // デバッグログ
   // ---------------------------------
 
-  console.log(
+  if(SASOI_DEBUG_MODE) console.log(
     "興味ゲージ上昇",
     "+" + addValue,
     judgement,
@@ -13190,7 +13075,7 @@ function updateSasoiGaugeFishPosition(
      デバッグ
   --------------------------------- */
 
-  console.log(
+  if(SASOI_DEBUG_MODE) console.log(
     "魚位置補正",
     {
       level: level,
@@ -14109,6 +13994,17 @@ function showSasoiActionJudgement(result){
 
 }
 
+// ―と○は等倍で穂先の前後20px（約143ms）までGOODを受け付ける。
+const SASOI_ACTION_RANGE = 20;
+
+// 音符の距離を表示倍率100％の座標に戻す。遅延補正は既に等倍の移動量。
+// 境界値で画面座標の小数誤差が判定を変えないよう、0.001px単位に丸める。
+function getSasoiPressX(screenX, tip, tipRect, offsetX = 0){
+  const width = tip.offsetWidth;
+  const scale = width > 0 && tipRect.width > 0 ? tipRect.width / width : 1;
+  return Math.round((screenX / scale + offsetX) * 1000) / 1000;
+}
+
 
 // =================================
 // ★ PRESS操作時の判定情報を保存
@@ -14122,7 +14018,7 @@ function showSasoiActionJudgement(result){
 //
 // =================================
 
-function captureSasoiPressPosition(){
+function captureSasoiPressPosition(pressedAt){
 
   const tip =
     document.querySelector(
@@ -14153,7 +14049,15 @@ function captureSasoiPressPosition(){
     tipRect.left +
     tipRect.width / 2;
 
-
+  // 入力イベントと同じ時刻系の再生時計を使い、描画済みの移動分だけ戻す。
+  // フレーム更新前の入力、時計が使えない環境では取得した位置をそのまま使う。
+  const animation = sasoiTrack?.animation;
+  const frameTime = animation ? document.timeline.currentTime : sasoiTrack?.frameTime;
+  let pressOffsetX = 0;
+  if(Number.isFinite(pressedAt) && pressedAt > 0 && pressedAt < frameTime &&
+     (!animation || (!animation.pending && animation.playState === "running"))){
+    pressOffsetX = (frameTime - pressedAt) * SASOI_PX_PER_MS;
+  }
   const notes =
     flow.querySelectorAll(
       "span"
@@ -14221,9 +14125,9 @@ function captureSasoiPressPosition(){
     // X方向差
     // ---------------------------------
 
-    const differenceX =
-      noteCenter -
-      tipCenter;
+    const differenceX = getSasoiPressX(
+      noteCenter - tipCenter, tip, tipRect, pressOffsetX
+    );
 
 
     const distance =
@@ -14303,6 +14207,7 @@ function captureSasoiPressPosition(){
     "px"
   );
 
+  return {nearestNote, nearestDistance, nearestDifferenceX};
 }
 
 // =================================
@@ -14333,7 +14238,9 @@ function checkSasoiHit(){
   let nearestDistance = Infinity;
   let nearestDifferenceX = 0;
 
-  notes.forEach((note)=>{
+  // 通過MISSの確認でも同じフレームの中心座標を使う。
+  const noteCenters = [];
+  notes.forEach((note, index)=>{
 
     // 成功済みは無視
     if(note.dataset.done === "1"){
@@ -14350,7 +14257,7 @@ function checkSasoiHit(){
     const noteCenter =
       rect.left +
       rect.width / 2;
-
+    noteCenters[index] = noteCenter;
     const tipCenter =
       tipRect.left +
       tipRect.width / 2;
@@ -14440,7 +14347,7 @@ const missLimit =
   tipRect.width * 0;
 
 
-notes.forEach((note)=>{
+notes.forEach((note, index)=>{
 
   // ---------------------------------
   // すでに処理済みなら無視
@@ -14476,22 +14383,19 @@ notes.forEach((note)=>{
   // 音符位置
   // ---------------------------------
 
-  const rect =
-    note.getBoundingClientRect();
-
-  const noteCenter =
-    rect.left +
-    rect.width / 2;
+  const noteCenter = noteCenters[index];
 
   // ---------------------------------
   // 穂先中心より十分左へ
   // 通過したか確認
   // ---------------------------------
 
-  if(
-    noteCenter <
-    missLimit
-  ){
+  // ―と○は別の音符が最寄りになっても、受付範囲を過ぎたら一度だけMISS。
+  const passed = type === "press"
+    ? noteCenter < missLimit
+    : noteCenter < tipCenterForMiss &&
+      getSasoiPressX(noteCenter - tipCenterForMiss, tip, tipRect) < -SASOI_ACTION_RANGE;
+  if(passed){
 
     console.log(
       "★ 通過MISS",
@@ -14576,6 +14480,19 @@ if (false) {
 
   const noteType =
     nearestNote.dataset.type;
+
+  // ―と○は範囲内に来てから従来の押下・解放状態を確認する。
+  if(noteType === "hold" || noteType === "release"){
+    if(Math.abs(getSasoiPressX(nearestDifferenceX, tip, tipRect)) > SASOI_ACTION_RANGE){
+      return;
+    }
+  }
+
+  // ●の受付・通過MISSは従来の等倍判定を維持。
+  if(noteType === "press"){
+    nearestDifferenceX = getSasoiPressX(nearestDifferenceX, tip, tipRect);
+    nearestDistance = Math.abs(nearestDifferenceX);
+  }
 
   // =================================
   // PRESS音符の通過MISS判定
@@ -14864,7 +14781,7 @@ if (false) {
     // X軸判定ログ
     // =================================
 
-    console.log(
+    if(SASOI_DEBUG_MODE) console.log(
       "X軸判定:",
       xJudgementText,
       "差:",
@@ -14923,7 +14840,7 @@ if(
     !sasoiPressPending
   ){
 
-    console.log(
+    if(SASOI_DEBUG_MODE) console.log(
       "PRESS待機（新しいPRESS操作なし）",
       "現在距離:",
       nearestDistance.toFixed(1),
@@ -14993,7 +14910,7 @@ if(
       )
   ){
 
-    console.log(
+    if(SASOI_DEBUG_MODE) console.log(
       "PRESS対象音符が変更されたため待機",
       "保存ID:",
       sasoiPressPendingNoteId,
@@ -15440,7 +15357,7 @@ if(
       sasoiAction !== "press"
     ){
 
-      console.log(
+      if(SASOI_DEBUG_MODE) console.log(
         "hold待機中（まだ押していない）"
       );
 
@@ -15614,7 +15531,7 @@ if(
     sasoiAction !== "release"
   ){
 
-    console.log(
+    if(SASOI_DEBUG_MODE) console.log(
       "release待機中（実際のrelease操作なし）"
     );
 
@@ -16714,143 +16631,14 @@ return;
 // 判定するための関数。
 // =================================
 
-function checkSasoiPress(){
-
-  const tip =
-    document.querySelector(
-      ".sasoi-tip"
-    );
-
-  const flow =
-    document.getElementById(
-      "sasoiFlow"
-    );
-
-
-  if(
-    !tip ||
-    !flow
-  ){
-
+function checkSasoiPress(position){
+  if(!position){
+    sasoiPressPending = false;
     return;
-
   }
 
-
-  const tipRect =
-    tip.getBoundingClientRect();
-
-
-  const tipCenter =
-    tipRect.left +
-    tipRect.width / 2;
-
-
-  // =================================
-  // 流れている未処理PRESSを取得
-  // =================================
-
-  const notes =
-    flow.querySelectorAll(
-      "span"
-    );
-
-
-  let nearestNote =
-    null;
-
-  let nearestDistance =
-    Infinity;
-
-  let nearestDifferenceX =
-    0;
-
-
-  notes.forEach(
-    (note)=>{
-
-      // ---------------------------------
-      // 処理済みは無視
-      // ---------------------------------
-
-      if(
-        note.dataset.done === "1" ||
-        note.dataset.hit === "true"
-      ){
-
-        return;
-
-      }
-
-
-      // ---------------------------------
-      // PRESSだけ対象
-      // ---------------------------------
-
-      if(
-        note.dataset.type !== "press"
-      ){
-
-        return;
-
-      }
-
-
-      const rect =
-        note.getBoundingClientRect();
-
-
-      const noteCenter =
-        rect.left +
-        rect.width / 2;
-
-
-      const differenceX =
-        noteCenter -
-        tipCenter;
-
-
-      const distance =
-        Math.abs(
-          differenceX
-        );
-
-
-      if(
-        distance <
-        nearestDistance
-      ){
-
-        nearestDistance =
-          distance;
-
-        nearestNote =
-          note;
-
-        nearestDifferenceX =
-          differenceX;
-
-      }
-
-    }
-  );
-
-
-  // =================================
-  // PRESS音符がない
-  // =================================
-
-  if(
-    !nearestNote
-  ){
-
-    console.log(
-      "PRESS判定対象なし"
-    );
-
-    return;
-
-  }
+  // 押下時に確定した音符と位置を共有する。ここでは再検索しない。
+  const {nearestNote, nearestDistance, nearestDifferenceX} = position;
 
 
   // =================================
@@ -17271,6 +17059,8 @@ sasoiFlow
 ){
 
 sasoiFlow.innerHTML = "";
+sasoiTrack?.animation?.cancel();
+sasoiTrack = null;
 
 sasoiFlow.classList.remove(
 "show"
@@ -17472,6 +17262,9 @@ sasoiTouch.addEventListener(
   (e)=>{
 
     e.preventDefault();
+    // 停止中や再開前の入力を新しい譜面・再開後の音符に適用しない。
+    if(sasoiPaused || (sasoiTrack && e.timeStamp > 0 &&
+        e.timeStamp < sasoiTrack.inputSince)) return;
 
 
     sasoiTouch.setPointerCapture(
@@ -17517,7 +17310,7 @@ sasoiPressPending =
 // ★ PRESSした瞬間の位置を保存
 // =================================
 
-captureSasoiPressPosition();
+const pressPosition = captureSasoiPressPosition(e.timeStamp);
 
     // =================================
     // デバッグ表示
@@ -17555,7 +17348,7 @@ captureSasoiPressPosition();
     //
     // =================================
 
-    checkSasoiPress();
+    checkSasoiPress(pressPosition);
 
   }
 );
@@ -17846,9 +17639,13 @@ document
 .style.display="none";
 
 
-document
-.getElementById("sasoiGame")
-.style.display="block";
+// 連誘技・重誘技でも、開始時に選んだ柄を最後まで維持する。
+const gamePanel = document.getElementById("sasoiGame");
+gamePanel.style.setProperty(
+  "--sasoi-game-pattern",
+  selectedScore.background ? 'url("' + selectedScore.background + '")' : "none"
+);
+gamePanel.style.display="block";
 
 // ---------------------------------
 // 右上の譜面番号＋タイトル表示をリセット
@@ -18685,6 +18482,8 @@ document.getElementById("sasoiFlow");
 
 
 flow.innerHTML="";
+sasoiTrack?.animation?.cancel();
+sasoiTrack = null;
 
 
 flow.classList.remove("show");
@@ -18942,7 +18741,9 @@ playNextSasoiNote(
 );
 
 
-}
+},
+undefined,
+!sasoiCombinedPlay // 組み合わせの総題では霞を出さない
 );
 
 
@@ -19008,7 +18809,7 @@ function hideSasoiPauseButton(){
 // 誘いの名人 判定ループ
 // =================================
 
-function sasoiJudgementLoop(){
+function sasoiJudgementLoop(frameTime){
 
 // ---------------------------------
 // プレイ中でなければ終了
@@ -19029,6 +18830,7 @@ return;
 // 誘い判定
 // --------------------------------
 
+updateSasoiTrack(frameTime);
 checkSasoiHit();
 
 
@@ -19441,7 +19243,9 @@ function(){
     "function"
   ){
 
+    const celebrate = sasoiClearedSession === sasoiPlaySessionId;
     resetSasoiToMenu();
+    if(celebrate) playSasoiMenuClear();
 
   }
   else{
@@ -19525,12 +19329,6 @@ document.addEventListener(
     initSasoiNoMeijin();
 
 // =================================
-// ◎ テンサプライズ監視開始 
-// =================================
-
-startSasoiTenSurpriseWatcher();
-
-// =================================
 // ◎ 誘いの名人 一時停止ボタン初期設定
 // =================================
 //
@@ -19549,6 +19347,376 @@ const sasoiGameArea =
 document.getElementById(
 "sasoiGame"
 );
+
+// =================================
+// 電動リール本体の色変更
+// =================================
+
+const sasoiReelBody =
+document.querySelector(
+".sasoi-weight"
+);
+
+const sasoiReelRod =
+document.querySelector(
+".sasoi-rod"
+);
+
+if(
+sasoiReelRod
+){
+
+sasoiReelRod.style.webkitTapHighlightColor =
+"transparent";
+
+}
+
+const sasoiReelBodyColors =
+[
+  "linear-gradient(to right, #5a0b0b 0%, #8a1717 35%, #b52d2d 55%, #c43a3a 100%)",
+  "linear-gradient(to right, #6b1010 0%, #a91f1f 35%, #de3535 55%, #f05252 100%)",
+  "linear-gradient(to right, #741313 0%, #c12626 35%, #ec4545 55%, #ff7474 100%)",
+  "linear-gradient(to right, #71300d 0%, #b84d16 35%, #ed6f23 55%, #ff9955 100%)",
+  "linear-gradient(to right, #7a3608 0%, #c05c10 35%, #f18320 55%, #ffad55 100%)",
+  "linear-gradient(to right, #6f4d08 0%, #ad7e12 35%, #d4a82e 55%, #f4d66a 100%)",
+  "linear-gradient(to right, #715b19 0%, #b79b45 35%, #dac16b 55%, #f3dda0 100%)",
+  "linear-gradient(to right, #594019 0%, #8c6a35 35%, #b68c4f 55%, #d9b878 100%)",
+  "linear-gradient(to right, #45494c 0%, #7d8387 35%, #b3b9bd 55%, #e2e5e7 100%)",
+  "linear-gradient(to right, #34393d 0%, #687179 35%, #9aa3aa 55%, #cdd5da 100%)",
+  "linear-gradient(to right, #111111 0%, #303030 35%, #555555 55%, #7d7d7d 100%)",
+  "linear-gradient(to right, #5c6268 0%, #aab1b7 35%, #d9dde0 55%, #ffffff 100%)",
+  "linear-gradient(to right, #073c48 0%, #08728a 35%, #12a4bd 55%, #63d9e8 100%)",
+  "linear-gradient(to right, #123e63 0%, #1f6fa5 35%, #3f98cf 55%, #80c9ef 100%)",
+  "linear-gradient(to right, #102c58 0%, #174c90 35%, #2b70c6 55%, #65a7ee 100%)",
+  "linear-gradient(to right, #1a2458 0%, #303f88 35%, #5163b7 55%, #8d9cdd 100%)",
+  "linear-gradient(to right, #093c2d 0%, #087858 35%, #12aa7d 55%, #62dcb1 100%)",
+  "linear-gradient(to right, #17451b 0%, #2e7a35 35%, #56ad58 55%, #91d88d 100%)",
+  "linear-gradient(to right, #35144e 0%, #6b2991 35%, #9951c4 55%, #c98fe6 100%)",
+  "linear-gradient(to right, #5c163e 0%, #a02b70 35%, #d45aa3 55%, #f59bd1 100%)"
+];
+
+const sasoiReelBodyColorStorageKey =
+"sasoiReelBodyColorIndex";
+
+function applySasoiReelBodyColor(
+colorIndex
+){
+
+const safeColorIndex =
+Number.isInteger(
+colorIndex
+) &&
+colorIndex >= 0 &&
+colorIndex <
+sasoiReelBodyColors.length
+?
+colorIndex
+:
+0;
+
+sasoiReelBody.dataset.sasoiReelColorIndex =
+String(
+safeColorIndex
+);
+
+sasoiReelBody.style.setProperty(
+"--sasoi-reel-body-gradient",
+sasoiReelBodyColors[
+safeColorIndex
+]
+);
+
+sasoiReelRod.style.setProperty(
+"--sasoi-reel-body-gradient",
+sasoiReelBodyColors[
+safeColorIndex
+]
+);
+
+}
+
+function loadSasoiReelBodyColor(){
+
+try{
+
+const savedColorIndex =
+Number(
+localStorage.getItem(
+sasoiReelBodyColorStorageKey
+)
+);
+
+applySasoiReelBodyColor(
+savedColorIndex
+);
+
+}
+
+catch(error){
+
+applySasoiReelBodyColor(
+0
+);
+
+}
+
+}
+
+function saveSasoiReelBodyColor(
+colorIndex
+){
+
+try{
+
+localStorage.setItem(
+sasoiReelBodyColorStorageKey,
+String(
+colorIndex
+)
+);
+
+}
+
+catch(error){
+
+console.log(
+"電動リール本体の色保存に失敗:",
+error
+);
+
+}
+
+}
+
+if(
+sasoiReelBody &&
+sasoiReelRod
+){
+
+loadSasoiReelBodyColor();
+
+let reelBodyTapPointerId =
+null;
+
+let reelBodyTapStartX =
+0;
+
+let reelBodyTapStartY =
+0;
+
+let reelBodyTapMoved =
+false;
+
+function isInsideReelBodyTapArea(
+event
+){
+
+const bodyRect =
+sasoiReelBody.getBoundingClientRect();
+
+const hitPadding =
+10;
+
+return (
+event.clientX >=
+bodyRect.left -
+hitPadding &&
+event.clientX <=
+bodyRect.right +
+hitPadding &&
+event.clientY >=
+bodyRect.top -
+hitPadding &&
+event.clientY <=
+bodyRect.bottom +
+hitPadding
+);
+
+}
+
+sasoiReelRod.addEventListener(
+"pointerdown",
+function(event){
+
+if(
+!isInsideReelBodyTapArea(
+event
+)
+){
+
+return;
+
+}
+
+event.preventDefault();
+
+event.stopPropagation();
+
+event.stopImmediatePropagation();
+
+reelBodyTapPointerId =
+event.pointerId;
+
+reelBodyTapStartX =
+event.clientX;
+
+reelBodyTapStartY =
+event.clientY;
+
+reelBodyTapMoved =
+false;
+
+try{
+
+sasoiReelRod.setPointerCapture(
+event.pointerId
+);
+
+}
+
+catch(error){
+
+console.log(
+"電動リール本体の色変更開始失敗:",
+error
+);
+
+}
+
+}
+);
+
+sasoiReelRod.addEventListener(
+"pointermove",
+function(event){
+
+if(
+reelBodyTapPointerId !==
+event.pointerId
+){
+
+return;
+
+}
+
+const distanceX =
+event.clientX -
+reelBodyTapStartX;
+
+const distanceY =
+event.clientY -
+reelBodyTapStartY;
+
+if(
+Math.abs(
+distanceX
+) > 5 ||
+Math.abs(
+distanceY
+) > 5
+){
+
+reelBodyTapMoved =
+true;
+
+}
+
+}
+);
+
+function finishReelBodyColorTap(
+event,
+changeColor
+){
+
+if(
+reelBodyTapPointerId !==
+event.pointerId
+){
+
+return;
+
+}
+
+event.preventDefault();
+
+event.stopPropagation();
+
+event.stopImmediatePropagation();
+
+try{
+
+sasoiReelRod.releasePointerCapture(
+event.pointerId
+);
+
+}
+
+catch(error){
+
+console.log(
+"電動リール本体の色変更終了失敗:",
+error
+);
+
+}
+
+reelBodyTapPointerId =
+null;
+
+if(
+changeColor &&
+!reelBodyTapMoved
+){
+
+const colorCount =
+sasoiReelBodyColors.length;
+
+const colorIndex =
+(Number(
+sasoiReelBody.dataset.sasoiReelColorIndex ||
+0
+) +
+1) %
+colorCount;
+
+applySasoiReelBodyColor(
+colorIndex
+);
+
+saveSasoiReelBodyColor(
+colorIndex
+);
+
+}
+
+}
+
+sasoiReelRod.addEventListener(
+"pointerup",
+function(event){
+
+finishReelBodyColorTap(
+event,
+true
+);
+
+}
+);
+
+sasoiReelRod.addEventListener(
+"pointercancel",
+function(event){
+
+finishReelBodyColorTap(
+event,
+false
+);
+
+}
+);
+
+}
 
 // =================================
 // 一時停止ボタン
@@ -19893,6 +20061,32 @@ true
 
 
 
+// 起動時は有効な場合だけ先頭の背景を準備。前後の画像はカウンターを開いてから。
+function prepareSelectedSasoiBackground(neighbors){
+    const selected = window.getSelectedSasoiScore?.();
+    if(selected) prepareSasoiBackgrounds(sasoiScoreList.indexOf(selected), neighbors);
+}
+if(btn.checked) prepareSelectedSasoiBackground(false);
+
+// 魚とフォントは一度だけ準備。完了や失敗を待たずにプレイできる。
+let sasoiAssetsRequested = false;
+function prepareSasoiAssets(){
+    if(!btn.checked){
+        sasoiBackgrounds.clear();
+        return;
+    }
+    if(sasoiPlaying) return;
+    prepareSelectedSasoiBackground(true);
+    if(sasoiAssetsRequested) return;
+    sasoiAssetsRequested = true;
+    const fish = area.querySelector("#sasoiGaugeFish img");
+    if(fish?.decode) fish.decode().catch(()=>{});
+    if(document.fonts?.load) document.fonts.load('3px "DSEG7"', '0123456789').catch(()=>{});
+}
+document.getElementById("soloBtn")?.addEventListener("click", prepareSasoiAssets);
+document.getElementById("startBtn")?.addEventListener("click", prepareSasoiAssets);
+btn.addEventListener("change", prepareSasoiAssets);
+
 btn.onchange=function(){
 
 // =================================
@@ -20115,8 +20309,9 @@ function showSasoiPerfectRipple(){
 
   ripple.addEventListener(
     "animationend",
-    () => {
-
+    (event) => {
+      // 中心の発光が終わっても、波紋は最後まで残す。
+      if(event.pseudoElement) return;
       ripple.remove();
 
     }
@@ -20306,6 +20501,7 @@ typeof showSasoiClearStamp ===
 "function"
 ){
 
+sasoiClearedSession = sasoiPlaySessionId;
 showSasoiClearStamp();
 
 }
@@ -20382,10 +20578,7 @@ unlockResult.releaseMessage
 
 }
 
-showSasoiUnlockMessage(
-unlockResult.clearMessage,
-unlockResult.releaseMessage
-);
+showSasoiUnlockAfterStamp(unlockResult.clearMessage, unlockResult.releaseMessage);
 
 }
 
@@ -20395,6 +20588,145 @@ unlockResult.releaseMessage
 // =================================
 // ◎ クリア後のクリア印表示
 // =================================
+
+let sasoiStampFade = null;
+const SASOI_STAMP_MS = 800;
+
+function playSasoiWoodStamp(stamp, menuStamp = false){
+  const cover = document.createElement("div");
+  cover.className = "sasoi-stamp-tool";
+  cover.setAttribute("aria-hidden","true");
+  const block = document.createElement("div");
+  block.className = "sasoi-stamp-block";
+  cover.append(block);
+
+  // ゴムと木の側面。演出中だけ生成し、終了時にまとめて外す。
+  for(let z=1; z<=9; z++){
+    const layer = document.createElement("div");
+    layer.className = z===9 ? "sasoi-stamp-wood" : "sasoi-stamp-side";
+    layer.style.transform = "translateZ("+z+"px)";
+    if(z<9) layer.style.background = z<=2 ? "#952119" : z===3 ? "#32180d" : "#6c341c";
+    block.append(layer);
+  }
+
+  // 持ち手の高さと半径。傾けた時だけ金具と首が見える。
+  const profile = [[9,21],[11,22],[13,21],[14,18],[16,17],[18,14],[22,12],
+    [29,11],[34,12],[38,15],[43,21],[46,23],[49,23],[52,21],[54,17],[55,15]];
+  for(let i=1; i<profile.length; i++){
+    const [z0,r0] = profile[i-1], [z1,r1] = profile[i];
+    const steps = Math.ceil((z1-z0)/0.65);
+    for(let k=1; k<=steps; k++){
+      const depth = z0+(z1-z0)*k/steps;
+      const r = r0+(r1-r0)*k/steps;
+      const ring = document.createElement("i");
+      ring.className = "sasoi-stamp-ring";
+      ring.style.transform = "translate(-50%,-50%) translateZ("+depth+"px)";
+      ring.style.width = ring.style.height = (2*r)+"px";
+      ring.style.background = depth<=14
+        ? "linear-gradient(112deg,#69411d,#f6d897 28%,#b27a36 60%,#5d3516 85%,#c28b46)"
+        : depth>=49
+        ? "radial-gradient(ellipse at 32% 25%,#c68950,#a05a2d 42%,#733415 78%,#51250e)"
+        : depth>34
+        ? "linear-gradient(110deg,#59270e,#9a5124 23%,#623014 63%,#361506 93%)"
+        : "linear-gradient(100deg,#381506,#b06c37 24%,#7d3e1b 53%,#391709 85%,#502512)";
+      block.append(ring);
+    }
+  }
+  if(menuStamp){
+    // 台座の幅でメニュー印の縦横比に合わせ、持ち手は真円のまま縮小する。
+    const scale = stamp.offsetHeight / 60;
+    cover.style.width = (stamp.offsetWidth / scale) + "px";
+    cover.style.position = "absolute";
+    cover.style.left = (stamp.offsetLeft + stamp.offsetWidth / 2) + "px";
+    cover.style.top = "50%";
+    cover.style.transform = "translate(-50%,-50%) rotate(-8deg) scale(" +
+      scale + ")";
+  }
+  stamp.after(cover);
+  const timing = {duration:SASOI_STAMP_MS, fill:"backwards"};
+  const ink = stamp.animate([{opacity:0},{opacity:0,offset:.199},{opacity:1,offset:.2},{opacity:1}], timing);
+  function press(ms,z,tilt=0,roll=0,x=0,y=0,easing="linear"){
+    const transform = "translate3d("+x+"px,"+y+"px,"+z+"px) rotateZ("+roll+"deg) rotateY("+tilt+"deg)";
+    return {offset:ms/SASOI_STAMP_MS, transform, easing};
+  }
+  // 画面に垂直に押し、右端を支点に左端から持ち上げる。
+  const lift = block.animate([
+    press(0,350,0,0,0,0,"cubic-bezier(.32,0,.82,.42)"),
+    press(160,0), press(310,0,0,0,0,0,"ease-in"),
+    press(430,0,21), press(540,8,46,5,3,-6,"ease-in"),
+    press(680,71,53,10,52,-77), press(800,158,56,15,120,-219)
+  ], timing);
+  const motion = cover.animate([{opacity:0},{opacity:1,offset:.08},
+    {opacity:1,offset:.82},{opacity:0}], {...timing,fill:"both"});
+  // 初回描画が重くても接地を飛ばさず、印影と横判を同じ時間で進める。
+  const effects = [ink, lift, motion];
+  // 接地の反動はゲーム画面だけに加え、横判と印影はずらさない。
+  const game = menuStamp ? stamp.parentElement : document.getElementById("sasoiGame");
+  if(game){
+    effects.push(game.animate([
+      {translate:"0 4px"}, {translate:"0 -2px",offset:.32},
+      {translate:"0 1px",offset:.65}, {translate:"0 0"}
+    ], {delay:160, duration:130, easing:"ease-out"}));
+  }
+  for(const effect of effects){
+    effect.pause();
+    effect.currentTime = 0;
+  }
+  let elapsed = 0, previous;
+  function draw(time){
+    if(!cover.isConnected){
+      for(const effect of effects) effect.cancel();
+      return;
+    }
+    if(previous !== undefined) elapsed = Math.min(SASOI_STAMP_MS, elapsed + Math.min(time - previous, 50));
+    // 描画間隔が開いても接地の瞬間を必ず1回描く。
+    if(ink.currentTime < 160 && elapsed >= 160) elapsed = 160;
+    previous = time;
+    for(const effect of effects) effect.currentTime = elapsed;
+    if(elapsed < SASOI_STAMP_MS){
+      requestAnimationFrame(draw);
+      return;
+    }
+    cover.remove();
+    for(const effect of effects) effect.cancel();
+    cover.dispatchEvent(new Event("sasoi-stamp-ended"));
+  }
+  requestAnimationFrame(draw);
+  return cover;
+}
+
+// 解放判定・保存は遅らせず、同じ位置に重なる案内だけを印影の後に出す。
+function showSasoiUnlockAfterStamp(clearMessage, releaseMessage){
+  const stamp = document.getElementById("sasoiClearStamp");
+  const session = sasoiPlaySessionId;
+  function announce(){
+    if(session !== sasoiPlaySessionId) return;
+    stamp?.classList.remove("show");
+    showSasoiUnlockMessage(clearMessage,releaseMessage);
+  }
+  if(!stamp?.classList.contains("show")){
+    announce();
+    return;
+  }
+  if(!stamp.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+    window.sasoiUnlockMessageTimer = setTimeout(announce, 1000);
+    return;
+  }
+  const tool = document.querySelector(".sasoi-stamp-tool");
+  if(tool){
+    tool.addEventListener("sasoi-stamp-ended", () => showSasoiUnlockAfterStamp(clearMessage, releaseMessage), {once:true});
+    return;
+  }
+  const fade = stamp.animate([{opacity:1},{opacity:0}],
+    {delay:450,duration:150,fill:"forwards"});
+  sasoiStampFade = fade;
+  fade.onfinish = ()=>{
+    if(sasoiStampFade !== fade) return;
+    sasoiStampFade = null;
+    announce();
+    fade.cancel();
+  };
+}
 
 function showSasoiClearStamp(){
 
@@ -20439,27 +20771,13 @@ console.log(
 }
 
 // ==========================================
-// ◎ 表示状態をリセット
+// ◎ 前回の演出を終了してから今回の印影を表示
 // ==========================================
-
-stamp.classList.remove(
-"show"
-);
-
-// ==========================================
-// ◎ アニメーションを再実行するため
-//    reflowを発生させる
-// ==========================================
-
-void stamp.offsetWidth;
-
-// ==========================================
-// ◎ 表示
-// ==========================================
-
-stamp.classList.add(
-"show"
-);
+hideSasoiClearStamp();
+stamp.classList.add("show");
+if(stamp.animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+  playSasoiWoodStamp(stamp);
+}
 
 console.log(
 "🎮 [Sasoi] 誘技クリア印を表示"
@@ -20474,6 +20792,10 @@ console.log(
 // =================================
 
 function hideSasoiClearStamp(){
+  hideSasoiUnlockMessage();
+  sasoiStampFade?.cancel();
+  sasoiStampFade = null;
+  document.querySelector(".sasoi-stamp-tool")?.remove();
 
 const stamp =
 document.getElementById(
@@ -20492,8 +20814,7 @@ stamp.classList.remove(
 "show"
 );
 
-stamp.style.opacity =
-"0";
+stamp.getAnimations?.().forEach(animation => animation.cancel());
 
 console.log(
 "🎮 [Sasoi] 誘技クリア印を消去"
@@ -22485,20 +22806,14 @@ flow
 ){
 
 
-const notes =
-  flow.querySelectorAll(
-    "span"
-  );
-
-
-notes.forEach(
-  function(note){
-
-    note.style.animationPlayState =
-      "paused";
-
+// 判定を止めたフレームの位置で帯を固定する。
+if(sasoiTrack){
+  sasoiTrack.frameTime = null;
+  if(sasoiTrack.animation){
+    sasoiTrack.animation.pause();
+    sasoiTrack.animation.currentTime = sasoiTrack.elapsed;
   }
-);
+}
 
 
 console.log(
@@ -22637,21 +22952,11 @@ if(
 flow
 ){
 
-const notes =
-flow.querySelectorAll(
-"span"
-);
-
-notes.forEach(
-function(note){
-
-
-note.style.animationPlayState =
-  "running";
-
-
+// 同じ再生位置からブラウザのアニメーションと判定を再開する。
+if(sasoiTrack) sasoiTrack.inputSince = performance.now();
+if(sasoiTrack?.animation && (sasoiIndex < sasoiTrack.entries.length || sasoiTrack.element.firstElementChild)){
+  sasoiTrack.animation.play();
 }
-);
 
 console.log(
 "▶️ 譜面アニメーション再開"
@@ -23430,277 +23735,6 @@ selectedScore.id
 }
 
 
-// ==========================================
-// テン
-// サプライズ表示制御
-// ==========================================
-
-function showSasoiTenSurprise(){
-
-const ten =
-document.getElementById(
-"sasoiTenSurprise"
-);
-
-if(
-!ten
-){
-
-return;
-
-}
-
-// ---------------------------------
-// テン表示済み状態を記録
-// ---------------------------------
-
-sasoiTenSurpriseActivated =
-true;
-
-// ---------------------------------
-// 一度表示状態をリセット
-// ---------------------------------
-
-ten.classList.remove(
-"show",
-"surprise"
-);
-
-// ---------------------------------
-// CSSアニメーション再起動
-// ---------------------------------
-
-void ten.offsetWidth;
-
-// ---------------------------------
-// サプライズ登場
-// ---------------------------------
-
-ten.classList.add(
-"show",
-"surprise"
-);
-
-console.log(
-"🐟 テン：サプライズ登場"
-);
-
-}
-
-window.showSasoiTenSurprise =
-showSasoiTenSurprise;
-
-
-// ==========================================
-// テン
-// 完全非表示
-// ==========================================
-
-function hideSasoiTenSurprise(){
-
-const ten =
-document.getElementById(
-"sasoiTenSurprise"
-);
-
-if(
-!ten
-){
-
-return;
-
-}
-
-// ---------------------------------
-// 一度テンが出現した後は保持
-// ---------------------------------
-
-if(
-sasoiTenSurpriseActivated
-){
-
-console.log(
-"🐟 テン：表示済みのため非表示にしません"
-);
-
-return;
-
-}
-
-ten.classList.remove(
-"show",
-"surprise"
-);
-
-console.log(
-"🐟 テン：非表示"
-);
-
-}
-
-
-// ==========================================
-// テン
-// タッチボタン状態に合わせる
-// ==========================================
-
-function updateSasoiTenSurprise(){
-
-const ten =
-document.getElementById(
-"sasoiTenSurprise"
-);
-
-const touch =
-document.getElementById(
-"sasoiTouch"
-);
-
-if(
-!ten ||
-!touch
-){
-
-
-return;
-
-
-}
-
-const touchStyle =
-window.getComputedStyle(
-touch
-);
-
-// ---------------------------------
-// タッチボタンが非表示
-// ---------------------------------
-
-if(
-touchStyle.display ===
-"none"
-){
-
-
-showSasoiTenSurprise();
-
-return;
-
-
-}
-
-// ---------------------------------
-// タッチボタンが表示中
-// ---------------------------------
-
-hideSasoiTenSurprise();
-
-}
-
-
-// ==========================================
-// テン
-// タッチボタン状態監視
-// ==========================================
-
-let sasoiTenSurpriseActivated = false;
-
-let sasoiTenLastTouchDisplay =
-null;
-
-// ==========================================
-// タッチボタンの表示状態を監視
-// ==========================================
-
-function startSasoiTenSurpriseWatcher(){
-
-const touch =
-document.getElementById(
-"sasoiTouch"
-);
-
-if(
-!touch
-){
-
-
-return;
-
-
-}
-
-// ---------------------------------
-// 現在状態
-// ---------------------------------
-
-sasoiTenLastTouchDisplay =
-window.getComputedStyle(
-touch
-).display;
-
-// ---------------------------------
-// 監視
-// ---------------------------------
-
-setInterval(
-function(){
-
-
-  const currentDisplay =
-    window.getComputedStyle(
-      touch
-    ).display;
-
-
-  // =================================
-  // 表示 → 非表示
-  // =================================
-
-  if(
-    sasoiTenLastTouchDisplay !==
-    "none" &&
-    currentDisplay ===
-    "none"
-  ){
-
-    showSasoiTenSurprise();
-
-  }
-
-
-  // =================================
-  // 非表示 → 表示
-  // =================================
-
-  if(
-    sasoiTenLastTouchDisplay ===
-    "none" &&
-    currentDisplay !==
-    "none"
-  ){
-
-    hideSasoiTenSurprise();
-
-  }
-
-
-  // ---------------------------------
-  // 状態保存
-  // ---------------------------------
-
-  sasoiTenLastTouchDisplay =
-    currentDisplay;
-
-
-},
-100
-
-
-);
-
-}
-
-
 // =========================================
 // 誘いの名人
 // 隠しコマンド
@@ -23828,6 +23862,7 @@ return;
 }
 
 window.resetSasoiDebugAll();
+updateSasoiScoreSelectClear(window.getSelectedSasoiScore());
 
 resetModal.style.display =
 "none";

@@ -978,6 +978,7 @@ function pauseSasoiScoreTitleAnimation(){
 
     titleAnimation.style.animationPlayState =
       "paused";
+    titleAnimation.classList.add("is-paused");
 
   }
 
@@ -1038,6 +1039,7 @@ function resumeSasoiScoreTitleAnimation(){
 
     titleAnimation.style.animationPlayState =
       "running";
+    titleAnimation.classList.remove("is-paused");
 
   }
 
@@ -1072,7 +1074,8 @@ function resumeSasoiScoreTitleAnimation(){
 
 function showSasoiScoreTitleAnimation(
 callback,
-scoreData
+scoreData,
+showCornerMist = true
 ){
 
 // ---------------------------------
@@ -1358,6 +1361,8 @@ document.createElement(
 
 centerTitle.className =
 "sasoi-score-title-animation";
+
+if(showCornerMist) centerTitle.classList.add("with-kasumi");
 
 centerTitle.textContent =
 title;

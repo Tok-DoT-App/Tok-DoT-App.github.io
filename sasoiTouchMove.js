@@ -829,25 +829,6 @@ console.log(
 );
 
 
-// =========================================
-// ★ タッチボタンを実際に移動した場合
-//    テンサプライズ登場
-// =========================================
-
-if(
-moved &&
-typeof window.showSasoiTenSurprise ===
-"function"
-){
-
-window.showSasoiTenSurprise();
-
-console.log(
-"🐟 テン：タッチボタン移動後にサプライズ登場"
-);
-
-}
-
 }
 
 
