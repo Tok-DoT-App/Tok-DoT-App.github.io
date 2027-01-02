@@ -1561,7 +1561,7 @@ clearMessage:
 "段重系誘技クリア",
 
 releaseMessage:
-"誘技解放！",
+"誘挟系誘技 解放！",
 
 requiredCatch:
 2,
@@ -1585,7 +1585,7 @@ clearMessage:
 "誘挟系誘技クリア",
 
 releaseMessage:
-"誘技解放！！",
+"誘連系誘技 解放！",
 
 unlockMessage:
 "段重系誘技2匹以上達成で解放",
@@ -1615,7 +1615,7 @@ clearMessage:
 "誘連系誘技クリア",
 
 releaseMessage:
-"誘技解放！！！",
+"秘伝系誘技 解放！",
 
 unlockMessage:
 "誘挟系誘技2匹以上達成で解放",
@@ -1645,7 +1645,7 @@ clearMessage:
 "秘伝系誘技クリア",
 
 releaseMessage:
-"熟誘技解放！",
+"熟誘技 解放！",
 
 unlockMessage:
 "誘連系誘技2匹以上達成で解放",
@@ -1681,7 +1681,7 @@ clearMessage:
 "熟誘技クリア",
 
 releaseMessage:
-"誘名人解放！",
+"誘名人 解放！",
 
 unlockMessage:
 "秘伝系誘技6匹以上達成で解放",
@@ -1756,7 +1756,7 @@ function loadSasoiClearHistory(){
 try{
 
 const saved =
-  localStorage.getItem(
+  biteStore.getItem(
     SASOI_CLEAR_HISTORY_KEY
   );
 
@@ -1814,18 +1814,19 @@ history
 
 try{
 
-localStorage.setItem(
+if (!biteStore.setItem(
   SASOI_CLEAR_HISTORY_KEY,
   JSON.stringify(
     history
   )
-);
+)) return false;
 
 
 console.log(
   "[Sasoi] クリア履歴保存:",
   history
 );
+return true;
 
 }
 catch(error){
@@ -1901,9 +1902,7 @@ return false;
 history[scoreId] =
 true;
 
-saveSasoiClearHistory(
-history
-);
+if (!saveSasoiClearHistory(history)) return null;
 
 console.log(
 "[Sasoi] 譜面クリア記録:",
@@ -2503,8 +2502,8 @@ false,
 currentPlayCleared:
 true,
 
-alreadyCleared:
-true,
+alreadyCleared: newlyCleared === false,
+saveFailed: newlyCleared === null,
 
 catchCount:
 catchValue,
@@ -2662,9 +2661,7 @@ history[unlockKey] =
   true;
 
 
-saveSasoiClearHistory(
-  history
-);
+if (!saveSasoiClearHistory(history)) return null;
 
 
 console.log(
@@ -2711,6 +2708,8 @@ return {
   releaseMessage:
     group.releaseMessage,
 
+  nextScoreId: sasoiUnlockGroups[i + 1]?.scoreIds[0] ?? null,
+
   newlyReleased:
     true
 
@@ -2745,7 +2744,7 @@ function resetSasoiUnlockHistory(){
 
 try{
 
-localStorage.removeItem(
+biteStore.removeItem(
   SASOI_CLEAR_HISTORY_KEY
 );
 

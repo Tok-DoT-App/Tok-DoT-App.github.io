@@ -143,6 +143,7 @@
                 data: data
             };
 
+            validateBackup(backup);
             const json = JSON.stringify(backup);
 
             const bytes = new TextEncoder().encode(json);
@@ -303,6 +304,8 @@
                     "JSONデータが破損しています: " + key
                 );
             }
+
+            biteStore.validate(key, value);
 
             // 興味ゲージHIGHは数値
             if (key.startsWith(GAUGE_HIGH_PREFIX)) {
@@ -642,7 +645,25 @@
 
     let pendingRevivalBackup = null;
 
+    // このブラウザの保存操作の記録。引継ぎ対象には含めない。
+    const lastBackupKey = "doubleBiteLastBackupAt";
+    function displayLastBackup(){
+        const field = ui("LastBackup");
+        if (!field) return;
+        try {
+            const saved = localStorage.getItem(lastBackupKey);
+            const date = saved && new Date(saved);
+            const value = date && Number.isFinite(date.getTime()) ?
+                date.toLocaleString("ja-JP", {year:"numeric", month:"2-digit", day:"2-digit",
+                    hour:"2-digit", minute:"2-digit", hourCycle:"h23"}) : "記録なし";
+            field.textContent = "最終バックアップ　" + value;
+        } catch {
+            field.textContent = "最終バックアップ日時を取得できません";
+        }
+    }
+
     function openRevivalModal() {
+        displayLastBackup();
 
         const modal = document.getElementById("revivalModal");
 
@@ -1046,7 +1067,7 @@
         ui("Next").disabled = index === pages.length - 1;
         ui("Page").textContent = (index + 1) + " / " + pages.length;
         const remaining = pages.filter(item => !item.requested).length;
-        ui("BackupDate").textContent = page.label + (pages.length === 1 ? "" :
+        ui("BackupDate").textContent = page.label + (pages.length === 1 ? (page.requested ? "　画像が保存されたか確認してください" : "") :
             (remaining ? "　あと" + remaining + "枚を保存してください" : "　全画像が保存されたか確認してください"));
         ui("Save").textContent = page.requested ? "この画像をもう一度保存" :
             (pages.length === 1 ? "QRコード画像を保存" : (index + 1) + "枚目を保存");
@@ -1085,7 +1106,7 @@
                     PART_PREFIX + [hash, i + 1, count, part].join(":");
                 const png = await makePage(value, date, id, i + 1, count);
                 const suffix = String(i + 1).padStart(2, "0") + "of" + String(count).padStart(2, "0");
-                verified.push({ png, label: date + "　ID " + id,
+                verified.push({ png, createdAt: result.createdAt, label: date + "　ID " + id,
                     filename: "DoubleBite_Backup_" + stamp + "_" + id + "_" + suffix + ".png" });
             }
             if (token !== operation) return;
@@ -1114,6 +1135,14 @@
         link.href = page.png;
         link.click();
         page.requested = true;
+        if (pages.every(item => item.requested)) {
+            try {
+                localStorage.setItem(lastBackupKey, page.createdAt);
+                displayLastBackup();
+            } catch {
+                if (ui("LastBackup")) ui("LastBackup").textContent = "バックアップ日時を記録できませんでした";
+            }
+        }
         displayPage(pageIndex);
     }
 
@@ -1252,7 +1281,16 @@
 
     // 同じ保存IDはバックアップ側を優先。端末だけの記録がある場合に限り選択肢を出す。
     function planReportRestore(backup, localText) {
-        const local = JSON.parse(localText ?? "[]");
+        let local;
+        let unreadable = false;
+        try {
+            biteStore.validate("soloRecords", localText ?? "[]");
+            local = JSON.parse(localText ?? "[]");
+        } catch {
+            // 読めない端末データは統合せず、明示的な復元だけを許可。
+            unreadable = true;
+            local = [];
+        }
         const incoming = JSON.parse(backup.data.soloRecords ?? "[]");
         if (![local, incoming].every(list => Array.isArray(list) &&
             list.every(r => typeof r?.id === "string" && r.id.trim()))) {
@@ -1267,7 +1305,7 @@
         const limit = typeof SOLO_RECORD_LIMIT === "number" ? SOLO_RECORD_LIMIT : 200;
         // 一覧と同日最終保存の判定は、配列の末尾を最新として扱う。
         const merged = [...byId.values()].sort((a, b) => a.id.localeCompare(b.id));
-        return { extra, merged, limit };
+        return { extra, merged, limit, unreadable };
     }
 
     function reportRestoreChoices(plan) {
@@ -1331,7 +1369,9 @@
         const localText = localStorage.getItem("soloRecords");
         const plan = planReportRestore(backup, localText);
         const choices = plan.extra ? reportRestoreChoices(plan) : null;
-        const message = summary + "バックアップ日時：" + dateText + "\n\n" +
+        const message = (plan.unreadable
+            ? "端末の釣果レポートが読み込めないため統合できません。続けると端末のレポートはすべて消え、バックアップの内容に置き換わります。\n\n"
+            : "") + summary + "バックアップ日時：" + dateText + "\n\n" +
             (choices
                 ? "この端末だけにある釣果レポートが" + plan.extra + "件あります。\n" +
                   "相棒の成長と誘いの名人の記録は上書きされます。釣果を残すと、相棒の釣行記録も補正されます。"

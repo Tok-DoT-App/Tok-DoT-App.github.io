@@ -182,6 +182,43 @@
   //
   // =========================================
 
+  // body直下に移動したタップボタンは、画面回転後もゲームの位置に合わせる。
+  let lastWide = false;
+  let portraitPosition = null;
+
+  function wideRail(){
+    return document.querySelector(".solo-wide #soloViewRail");
+  }
+
+  function positionWideTouch(event){
+    const touch = getTouch();
+    const game = document.getElementById("sasoiGame");
+    if(!touch || touch.parentElement !== document.body || !game?.offsetWidth) return;
+    const rail = wideRail();
+    const rect = soloAxes.rect(game);
+    const scale = rect.width / game.offsetWidth;
+    if(rail && !lastWide){
+      portraitPosition = {left:touch.offsetLeft, top:touch.offsetTop};
+    }
+    touch.style.setProperty("--touch-fit", scale);
+    let left = touch.offsetLeft, top = touch.offsetTop;
+    if(rail){
+      if(!lastWide || !touch.dataset.wideMoved){
+        left = rect.right - (22 + touch.offsetWidth) * scale;
+        top = rect.top + 102 * scale;
+      }
+    }else if(lastWide || event?.type === "sasoi-layout-change"){
+      if(document.body.classList.contains("solo-overview")) portraitPosition = null;
+      left = portraitPosition?.left ?? rect.right - 22 * scale - touch.offsetWidth;
+      top = portraitPosition?.top ?? rect.top + 102 * scale;
+      delete touch.dataset.wideMoved;
+    }else return;
+    lastWide = !!rail;
+    const position = clampPosition(left,top);
+    touch.style.left = position.left + "px";
+    touch.style.top = position.top + "px";
+  }
+
   function convertToFixedPosition(){
 
     const touch =
@@ -202,7 +239,7 @@
     // ---------------------------------------
 
     const rect =
-      touch.getBoundingClientRect();
+      soloAxes.rect(touch);
 
 
     // ---------------------------------------
@@ -312,18 +349,15 @@
     }
 
 
-    const width =
-      touch.offsetWidth;
-
-
-    const height =
-      touch.offsetHeight;
-
+    const rail = wideRail();
+    const scale = rail ? parseFloat(touch.style.getPropertyValue("--touch-fit")) || 1 : 1;
+    const width = touch.offsetWidth * scale;
+    const height = touch.offsetHeight * scale;
 
     const maxLeft =
       Math.max(
         0,
-        window.innerWidth -
+        (rail ? soloAxes.rect(rail).left - 8 : window.innerWidth) -
         width
       );
 
@@ -331,7 +365,7 @@
     const maxTop =
       Math.max(
         0,
-        window.innerHeight -
+        (soloAxes.turned ? window.innerWidth : window.innerHeight) -
         height
       );
 
@@ -409,6 +443,10 @@
         // -----------------------------------
 
         convertToFixedPosition();
+      lastWide = !!wideRail();
+      portraitPosition = null;
+      delete touch.dataset.wideMoved;
+      positionWideTouch();
 
 
         // -----------------------------------
@@ -563,7 +601,7 @@
 
 
     const rect =
-      touch.getBoundingClientRect();
+      soloAxes.rect(touch);
 
 
     dragStartLeft = rect.left;
@@ -572,12 +610,12 @@
 
 
     dragOffsetX =
-      event.clientX -
+      soloAxes.x(event) -
       rect.left;
 
 
     dragOffsetY =
-      event.clientY -
+      soloAxes.y(event) -
       rect.top;
 
 
@@ -659,12 +697,12 @@
 
 
     let left =
-      event.clientX -
+      soloAxes.x(event) -
       dragOffsetX;
 
 
     let top =
-      event.clientY -
+      soloAxes.y(event) -
       dragOffsetY;
 
 
@@ -675,6 +713,7 @@
       );
 
 
+    if(wideRail()) touch.dataset.wideMoved = "true";
     touch.style.left =
       position.left + "px";
 
@@ -736,7 +775,7 @@ if(
 ){
 
   const finalRect =
-    touch.getBoundingClientRect();
+    soloAxes.rect(touch);
 
 
   // =======================================
@@ -1444,12 +1483,20 @@ if(
 
 
     // =======================================
+    // 手動の表示切り替えではブラウザのresizeが発生しない
+    document.getElementById("SasoiNoMeijinArea").addEventListener("sasoi-layout-change", positionWideTouch);
+
     // 画面サイズ変更
     // =======================================
 
     window.addEventListener(
       "resize",
       function(){
+
+        if(wideRail() || lastWide){
+          requestAnimationFrame(positionWideTouch);
+          return;
+        }
 
         if(
           !moveEnabled
@@ -1474,7 +1521,7 @@ if(
 
 
         const rect =
-          touch.getBoundingClientRect();
+          soloAxes.rect(touch);
 
 
         const position =

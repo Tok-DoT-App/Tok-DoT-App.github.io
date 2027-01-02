@@ -1488,15 +1488,12 @@ rgba(70,40,0,0.24);
 ================================= */
 
 .sasoi-back-btn{
-
   position:absolute;
-
-  left:32%;
+  /* 水槽の左端に合わせ、右端は従来の32% + 34pxに保つ */
+  left:calc(35% - 43px);
+  right:calc(68% - 34px);
   bottom:1px;
-
-  transform:translateX(-50%);
-
-  width:68px;
+  width:auto;
   height:20px;
 
   font-size:14px;
@@ -3746,12 +3743,12 @@ transform: translateY(-2px);
 .sasoi-score-name .sasoi-score-number{
   grid-column:1;
   position:relative;
-  top:-4px;
+  top:-3px;
 }
 .sasoi-score-name .sasoi-score-title{
   grid-column:1 / -1;
   position:relative;
-  top:-1px;
+  top:1px;
 }
 .sasoi-score-name::before,
 .sasoi-score-name::after{
@@ -3767,7 +3764,7 @@ transform: translateY(-2px);
 .sasoi-score-name::after{
   grid-column:1 / 2;
   left:-5px;
-  bottom:17px;
+  bottom:15px;
   height:7px;
   border-radius:4px;
   background:white;
@@ -3776,7 +3773,7 @@ transform: translateY(-2px);
 .sasoi-score-name::before{
   bottom:-1px;
   height:25px;
-  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25'%3E%3Cpath fill='white' d='M27 7a5.5 5.5 0 0 0 0 11v4H13v-4a5.5 5.5 0 0 0 0-11Z'/%3E%3Cline x1='10' x2='100%25' y1='21.5' y2='21.5' transform='translate(-3.5 0)' stroke='white' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25'%3E%3Cpath fill='white' d='M27 9a5.5 4.5 0 0 0 0 9v4H13v-4a5.5 4.5 0 0 0 0-9Z'/%3E%3Cline x1='10' x2='100%25' y1='21.5' y2='21.5' transform='translate(-3.5 0)' stroke='white' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
 }
 
 /* 中央タイトル終了の1秒前から500msで霞を表示する */
@@ -6753,12 +6750,48 @@ opacity:0;
 
 animation:
 sasoiUnlockMessageShow
-5000ms
+2500ms
 ease-in-out
 forwards;
 
 }
 
+/* 釣り穴とメニューのタイトル枠で同じ解放通知を使う */
+.sasoi-unlock-message.show.is-release{
+  color:#ffde78;
+  font-size:20px;
+  line-height:1.4;
+  text-shadow:0 1px 2px #382008, 0 0 4px #382008;
+  animation-duration:3s;
+}
+.sasoi-panel:has(.sasoi-menu-release) .sasoi-title{visibility:hidden}
+.sasoi-panel .sasoi-menu-release{
+  position:absolute;
+  padding:2px 12px;
+  background:#163d39;
+  border-radius:6px;
+}
+@media (prefers-reduced-motion:no-preference){
+  .sasoi-unlock-message.show.is-release{
+    animation:sasoiUnlockMessageShow 3s ease-in-out forwards,
+              sasoiGoldReveal 3s ease-out forwards;
+    background-image:linear-gradient(110deg,#ffda65 40%,#fff 50%,#ffda65 60%);
+    background-size:300% 100%;
+    background-clip:text;
+    color:transparent;
+    text-shadow:none;
+    filter:drop-shadow(0 1px 1px #382008);
+  }
+  .sasoi-panel .sasoi-menu-release.is-release{
+    background-image:linear-gradient(110deg,#ffda65 40%,#fff 50%,#ffda65 60%),linear-gradient(#163d39,#163d39);
+    background-clip:text,padding-box;
+  }
+}
+@keyframes sasoiGoldReveal{
+  0%{transform:translate(-50%,-50%) scale(1.06);background-position:100% 0}
+  18%{transform:translate(-50%,-50%);background-position:100% 0}
+  50%,100%{background-position:0 0}
+}
 @keyframes sasoiUnlockMessageShow{
 
 0%{
@@ -6796,21 +6829,9 @@ opacity:0;
 
 .sasoi-menu-unlock-message{
 
-position:fixed;
-
-left:50%;
-
-top:135px;
-
-transform:
-translate(
--50%,
--50%
-);
-
-width:350px;
-
-height:44px;
+/* 選択欄の1pxの枠線まで覆う */
+position:absolute;
+inset:-1px;
 
 margin:0;
 
@@ -6825,7 +6846,7 @@ align-items:center;
 
 justify-content:center;
 
-border-radius:19px;
+border-radius:inherit;
 
 /* =================================
 ◎ 譜面選択と同じ位置で
@@ -7983,6 +8004,7 @@ let sasoiPlayTimer = null;
 
 let sasoiPlaySessionId = 0;
 let sasoiClearedSession = null;
+let sasoiRelease = null;
 
 // -------------------------------
 // 一時停止ボタン
@@ -8328,7 +8350,7 @@ index;
 
 // 手動選択とクリア後の自動移動を共通で記憶する。
 try{
-  localStorage.setItem(sasoiSelectionKey, selectedScore.id);
+  biteStore.setItem(sasoiSelectionKey, selectedScore.id);
 }catch(error){
   console.warn("選択した誘技を保存できませんでした", error);
 }
@@ -9175,7 +9197,16 @@ area.innerHTML = `
 >
   ▼
 </button>
-</div> </div>
+</div>
+  <!-- =================================
+       誘技未解放表示用
+  ================================= -->
+<div
+  id="sasoiMenuUnlockMessage"
+  class="sasoi-menu-unlock-message"
+>
+</div>
+ </div>
 
 
   <!-- =================================
@@ -9203,14 +9234,7 @@ area.innerHTML = `
   i
 </button>
 
-  <!-- =================================
-       誘技未解放表示用
-  ================================= -->
-<div
-  id="sasoiMenuUnlockMessage"
-  class="sasoi-menu-unlock-message"
->
-</div>
+
 
 <!-- =================================
    デバッグ用誘技解放・各種リセット
@@ -9468,7 +9492,7 @@ class="sasoi-debug-unlock-reset-btn"
             <li>熟誘技・誘名人は誘技ごとに50匹・100匹・200匹のいずれか</li>
           </ul>
           <p>同じグループの誘技をすべてクリアすると、次のグループが解放されます。未解放の誘技を選ぶと、解放条件を確認できます。</p>
-          <p>クリア後に「戻る」でメニューに戻ると、横判が押されて次の誘技へ移ります。途中でタップすると、自動移動を止められます。</p>
+          <p>クリア後に「戻る」でメニューに戻ると、横判が押されて次の誘技へ移ります。グループ解放時は、途中の誘技名を順に表示しながら新しく解放されたグループの先頭まで移り、解放名を表示します。途中でタップすると、自動移動を止められます。</p>
           <p>最後の誘技や、端末で視差効果などの動きを減らす設定を有効にしているときは、自動移動しません。</p>
         </div>
       </section>
@@ -10279,7 +10303,7 @@ id="sasoiTouch">
 // メニュー生成後にIDから復元。未保存・廃止済みの誘技は先頭のまま。
 let savedScoreId;
 try{
-  savedScoreId = localStorage.getItem(sasoiSelectionKey);
+  savedScoreId = biteStore.getItem(sasoiSelectionKey);
 }catch(error){
   console.warn("前回の誘技を読み込めませんでした", error);
 }
@@ -10329,19 +10353,42 @@ updateSasoiGaugeHighScoreDisplay();
 // ==========================================
 
 // 今回クリアして戻った時だけ押印。途中で操作したら自動選択を取り消す。
-function playSasoiMenuClear(){
+function showSasoiMenuRelease(release){
+  if(!release) return;
+  const title = document.getElementById("sasoiDebugCommandArea");
+  const notice = document.createElement("div");
+  notice.className = "sasoi-unlock-message show is-release sasoi-menu-release";
+  notice.textContent = release.releaseMessage;
+  notice.style.top = (title.offsetTop + title.offsetHeight / 2) + "px";
+  function dismiss(){
+    document.removeEventListener("pointerdown", dismiss, true);
+    document.removeEventListener("click", dismiss, true);
+    notice.remove();
+  }
+  notice.addEventListener("animationend", dismiss, {once:true});
+  document.addEventListener("pointerdown", dismiss, true);
+  document.addEventListener("click", dismiss, true);
+  title.after(notice);
+}
+
+function playSasoiMenuClear(release){
   const stamp = document.getElementById("sasoiScoreSelectClear");
   const text = document.querySelector(".sasoi-score-select-text");
   if(!stamp?.classList.contains("show") || !text || !stamp.animate ||
-     window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+     window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+    showSasoiMenuRelease(release);
+    return;
+  }
 
+  const target = release ? sasoiScoreList.findIndex(score => score.id === release.nextScoreId) : sasoiSelectedScoreIndex + 1;
   const session = sasoiPlaySessionId;
   const index = sasoiSelectedScoreIndex;
   stamp.style.animation = "none";
   stamp.style.transition = "none";
   const cover = playSasoiWoodStamp(stamp, true);
-  let slide, mark;
+  let slide, mark, stopped = false;
   function stop(){
+    stopped = true;
     document.removeEventListener("pointerdown", stop, true);
     document.removeEventListener("click", stop, true);
     cover.remove();
@@ -10353,26 +10400,43 @@ function playSasoiMenuClear(){
   document.addEventListener("pointerdown", stop, true);
   document.addEventListener("click", stop, true);
   cover.addEventListener("sasoi-stamp-ended", () => {
-    if(index + 1 >= sasoiScoreList.length || session !== sasoiPlaySessionId) return stop();
-    const out = {delay:450, duration:420, easing:"ease-in", fill:"forwards"};
+    if(session !== sasoiPlaySessionId) return stop();
+    if(target <= index || target >= sasoiScoreList.length){
+      stop();
+      showSasoiMenuRelease(release);
+      return;
+    }
+    advance(index);
+  }, {once:true});
+
+  function advance(current){
+    const next = current + 1;
+    const first = current === index;
+    const out = {delay:first ? 450 : 240, duration:first ? 420 : 160, easing:"ease-in", fill:"forwards"};
     mark = stamp.animate([{translate:"0 0",opacity:1},{translate:"0 -18px",opacity:0}], out);
     slide = text.animate([{translate:"0 0",opacity:1},{translate:"0 -18px",opacity:0}], out);
     slide.onfinish = () => {
-      if(session !== sasoiPlaySessionId || index !== sasoiSelectedScoreIndex ||
-         !stamp.getClientRects().length) return stop();
-      setSasoiSelectedScore(index + 1);
+      if(stopped || session !== sasoiPlaySessionId || current !== sasoiSelectedScoreIndex ||
+         !text.getClientRects().length) return stop();
+      setSasoiSelectedScore(next);
       updateSasoiScoreSelectDisplay();
       updateSasoiGaugeHighScoreDisplay();
       updateSasoiGameScoreDisplay();
       const enter = [{translate:"0 18px",opacity:0},{translate:"0 0",opacity:1}];
-      const timing = {duration:560, easing:"ease-out"};
+      const timing = {duration:next === target ? 560 : 220, easing:"ease-out"};
       slide.cancel();
       mark.cancel();
       slide = text.animate(enter, timing);
       if(stamp.classList.contains("show")) mark = stamp.animate(enter, timing);
-      slide.onfinish = stop;
+      slide.onfinish = () => {
+        if(stopped || session !== sasoiPlaySessionId || next !== sasoiSelectedScoreIndex ||
+           !text.getClientRects().length) return stop();
+        if(next < target) return advance(next);
+        stop();
+        showSasoiMenuRelease(release);
+      };
     };
-  }, {once:true});
+  }
 }
 
 function changeSasoiScore(
@@ -10767,16 +10831,16 @@ let sasoiWheelLock =
 
 
       sasoiTouchStartX =
-        touch.clientX;
+        soloAxes.x(touch);
 
       sasoiTouchStartY =
-        touch.clientY;
+        soloAxes.y(touch);
 
       sasoiTouchEndX =
-        touch.clientX;
+        soloAxes.x(touch);
 
       sasoiTouchEndY =
-        touch.clientY;
+        soloAxes.y(touch);
 
     },
     {
@@ -10798,10 +10862,10 @@ let sasoiWheelLock =
 
 
       sasoiTouchEndX =
-        touch.clientX;
+        soloAxes.x(touch);
 
       sasoiTouchEndY =
-        touch.clientY;
+        soloAxes.y(touch);
 
 
       // --------------------------------------
@@ -12076,7 +12140,7 @@ return 0;
 }
 
 const savedHighScore =
-localStorage.getItem(
+biteStore.getItem(
 storageKey
 );
 
@@ -12191,10 +12255,10 @@ if(
 score > highScore
 ){
 
-localStorage.setItem(
+if (!biteStore.setItem(
   storageKey,
   String(score)
-);
+)) return;
 
 }
 
@@ -12463,10 +12527,10 @@ function(event){
   // 現在の譜面のハイスコアを0にする
   // --------------------------------------
 
-  localStorage.setItem(
+  if (!biteStore.setItem(
     storageKey,
     "0"
-  );
+  )) return;
 
 
   // --------------------------------------
@@ -13014,10 +13078,10 @@ function updateSasoiGaugeFishPosition(
   --------------------------------- */
 
   const gaugeRect =
-    gauge.getBoundingClientRect();
+    soloAxes.rect(gauge);
 
   const tickRect =
-    targetTick.getBoundingClientRect();
+    soloAxes.rect(targetTick);
 
   /* ---------------------------------
      ゲージ内部のCSS座標へ変換
@@ -13517,10 +13581,10 @@ function getSasoiXJudgement(note){
   }
 
   const noteRect =
-    note.getBoundingClientRect();
+    soloAxes.rect(note);
 
   const tipRect =
-    tip.getBoundingClientRect();
+    soloAxes.rect(tip);
 
 
   // =================================
@@ -14042,7 +14106,7 @@ function captureSasoiPressPosition(pressedAt){
 
 
   const tipRect =
-    tip.getBoundingClientRect();
+    soloAxes.rect(tip);
 
 
   const tipCenter =
@@ -14113,7 +14177,7 @@ function captureSasoiPressPosition(pressedAt){
     // ---------------------------------
 
     const rect =
-      note.getBoundingClientRect();
+      soloAxes.rect(note);
 
 
     const noteCenter =
@@ -14225,7 +14289,7 @@ function checkSasoiHit(){
   if(!tip || !flow) return;
 
   const tipRect =
-    tip.getBoundingClientRect();
+    soloAxes.rect(tip);
 
   // =================================
   // 流れている音符を取得
@@ -14248,7 +14312,7 @@ function checkSasoiHit(){
     }
 
     const rect =
-      note.getBoundingClientRect();
+      soloAxes.rect(note);
 
     // =================================
     // X軸中心だけで判定
@@ -19244,8 +19308,9 @@ function(){
   ){
 
     const celebrate = sasoiClearedSession === sasoiPlaySessionId;
+    const release = sasoiRelease?.session === sasoiPlaySessionId ? sasoiRelease : null;
     resetSasoiToMenu();
-    if(celebrate) playSasoiMenuClear();
+    if(celebrate) playSasoiMenuClear(release);
 
   }
   else{
@@ -19441,7 +19506,7 @@ try{
 
 const savedColorIndex =
 Number(
-localStorage.getItem(
+biteStore.getItem(
 sasoiReelBodyColorStorageKey
 )
 );
@@ -19468,7 +19533,7 @@ colorIndex
 
 try{
 
-localStorage.setItem(
+biteStore.setItem(
 sasoiReelBodyColorStorageKey,
 String(
 colorIndex
@@ -20039,7 +20104,7 @@ true
 
 
       const saved =
-      localStorage.getItem(
+      biteStore.getItem(
         "sasoiNoMeijinEnabled"
       );
 
@@ -20110,7 +20175,7 @@ area.style.display =
 // ON状態を保存
 // ---------------------------------
 
-localStorage.setItem(
+biteStore.setItem(
   "sasoiNoMeijinEnabled",
   "true"
 );
@@ -20143,7 +20208,7 @@ console.log(
 // OFF状態を保存
 // ---------------------------------
 
-localStorage.setItem(
+biteStore.setItem(
 "sasoiNoMeijinEnabled",
 "false"
 );
@@ -20501,34 +20566,16 @@ typeof showSasoiClearStamp ===
 "function"
 ){
 
-sasoiClearedSession = sasoiPlaySessionId;
+if (!clearResult.saveFailed) sasoiClearedSession = sasoiPlaySessionId;
 showSasoiClearStamp();
 
 }
 
 // ==========================================
-// ◎ 今回初めてクリアした場合のみ
-//    解放グループを確認
+// ◎ 解放記録だけ保存できなかった場合、次の条件達成で再試行。
+// 解放済みのグループは判定関数内で除外される。
 // ==========================================
-//
-// ★ここから下は既存の解放処理。
-// 基本的に変更しない。
-//
-// ==========================================
-
-if(
-clearResult.newlyCleared !==
-true
-){
-
-console.log(
-"[Sasoi] 今回は新規クリアではありません:",
-sasoiCompletedScoreId
-);
-
-return;
-
-}
+if( !isCleared || clearResult.saveFailed ) return;
 
 if(
 typeof checkSasoiUnlockAfterClear !==
@@ -20578,6 +20625,7 @@ unlockResult.releaseMessage
 
 }
 
+sasoiRelease = {session:sasoiPlaySessionId, ...unlockResult};
 showSasoiUnlockAfterStamp(unlockResult.clearMessage, unlockResult.releaseMessage);
 
 }
@@ -21187,7 +21235,7 @@ selectedScore.id
 function getSasoiCatchRecordHighData(){
 
 const saved =
-localStorage.getItem(
+biteStore.getItem(
 SASOI_CATCH_RECORD_HIGH_KEY
 );
 
@@ -21460,12 +21508,12 @@ currentCatch;
 
 try{
 
-localStorage.setItem(
+if (!biteStore.setItem(
   SASOI_CATCH_RECORD_HIGH_KEY,
   JSON.stringify(
     data
   )
-);
+)) return;
 
 }
 
@@ -21657,12 +21705,12 @@ data[scoreId] =
 try{
 
 
-localStorage.setItem(
+if (!biteStore.setItem(
   SASOI_CATCH_RECORD_HIGH_KEY,
   JSON.stringify(
     data
   )
-);
+)) return;
 
 
 }
@@ -21996,12 +22044,12 @@ function(scoreId){
 try{
 
 
-localStorage.setItem(
+if (!biteStore.setItem(
   SASOI_CATCH_RECORD_HIGH_KEY,
   JSON.stringify(
     data
   )
-);
+)) return;
 
 
 }
@@ -22068,12 +22116,12 @@ const storageKey =
 "sasoiGaugeHighScore_" +
 scoreData.id;
 
-if(localStorage.getItem(storageKey) !== null){
+if(biteStore.getItem(storageKey) !== null){
 
-localStorage.setItem(
+if (!biteStore.setItem(
 storageKey,
 "0"
-);
+)) return;
 
 resetCount++;
 
@@ -22701,6 +22749,12 @@ console.log("[Sasoi] 新しいプレイ開始：釣果をリセットしまし�
 // ◎ 誘いの名人 一時停止
 // =================================
 
+document.getElementById("SasoiNoMeijinArea").addEventListener("sasoi-request-pause", () => {
+  if(!sasoiPlaying) return;
+  pauseSasoiGame();
+  document.getElementById("sasoiPauseBtn").style.display = "flex";
+});
+
 function pauseSasoiGame(){
 
 // ---------------------------------
@@ -23315,6 +23369,7 @@ clearMessage,
 releaseMessage
 ){
 
+
 const messageElement =
 document.getElementById(
 "sasoiUnlockMessage"
@@ -23424,6 +23479,7 @@ void messageElement.offsetWidth;
 // 解放メッセージ表示
 // ---------------------------------
 
+messageElement.classList.add("is-release");
 messageElement.textContent =
 releaseMessage;
 
@@ -23439,7 +23495,7 @@ window.sasoiUnlockMessageTimer =
 null;
 
 },
-5000
+2500
 );
 
 }
@@ -23489,6 +23545,7 @@ messageElement.classList.remove(
 messageElement.textContent =
 "";
 
+messageElement.classList.remove("is-release");
 messageElement.style.opacity =
 "";
 

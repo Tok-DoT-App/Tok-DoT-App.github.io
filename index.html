@@ -2446,6 +2446,20 @@ body:has(#soloCounterScreen.active) #infoModal button,
 /* ---------------------------------
    タイトル画面 共通ラッパー
 --------------------------------- */
+#titleSkip:not([hidden]) {
+  position:absolute; inset:0; z-index:10000;
+  display:flex; align-items:flex-end; justify-content:center;
+  width:100%; height:100%; margin:0; padding:0 0 max(22px,env(safe-area-inset-bottom));
+  border:0; border-radius:0 !important; background:transparent;
+  box-shadow:none; cursor:pointer; pointer-events:auto; touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+}
+#titleSkip[hidden] { display:none; }
+#titleSkip span {
+  padding:7px 16px; border-radius:20px; color:white;
+  font:500 13px/1.5 sans-serif; letter-spacing:.06em;
+  background:rgba(8,34,51,.78); border:1px solid #ffffff66;
+}
 #titleWrapper {
   position: fixed;
   inset: 0;
@@ -3145,6 +3159,26 @@ iframe {
   transform:scale(.95);
 
 }
+
+/* 横表示では時間ボタンの高さを保ち、6列2段にする。 */
+body:has(.solo-wide) #baitSettingModal .bait-modal-content {
+  box-sizing:border-box;
+  width:508px;
+  max-width:calc(100% - 24px);
+  max-height:calc(100% - 16px);
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  padding:12px 14px;
+}
+body:has(.solo-wide) #baitSettingModal h3 { margin-bottom:8px; }
+body:has(.solo-wide) #baitSettingModal .bait-vibration-setting { margin:8px 15px 10px; }
+body:has(.solo-wide) #baitTimeList {
+  grid-template-columns:repeat(6,1fr);
+  gap:8px;
+  margin-bottom:10px;
+}
+body:has(.solo-wide) #baitTimeList .bait-time-option,
+body:has(.solo-wide) #closeBaitModal { margin:0; min-height:44px; }
 
 /* キャンセル */
 
@@ -4783,7 +4817,9 @@ iframe {
 
   display:flex;
 
-  justify-content:center;
+  justify-content:flex-end;
+  box-sizing:border-box;
+  padding-right:15px;
 
   align-items:center;
 
@@ -4803,6 +4839,21 @@ iframe {
 }
 
 
+
+#soloWakeControl {
+  -webkit-tap-highlight-color:transparent;
+  position:absolute; left:8px; display:flex; align-items:center; gap:10px;
+}
+#soloWakeControl .sasoi-switch { cursor:pointer; }
+#soloWake { display:block; position:absolute; inset:0; margin:0; opacity:0; }
+#soloWake:focus-visible + .sasoi-slider { outline:2px solid #175ca5; outline-offset:2px; }
+#soloWakeControl:has(:disabled) { color:#666; }
+#soloWakeControl:has(:disabled) .sasoi-switch { cursor:default; }
+#soloWakeControl.idle .sasoi-slider { background:#be842f; }
+#revivalLastBackup {
+  margin:0 0 12px; padding:8px; background:#edf4f3; color:#184b47;
+  font-size:13px; line-height:1.5; text-align:center; border-radius:10px;
+}
 
 /* iPhone風スイッチ */
 
@@ -4884,21 +4935,296 @@ iframe {
 
 
 /* 操作ボタンは両端を半円に統一。動的に追加されるインライン指定にも適用 */
-button:not(.tab-btn, :where(#resetRecordFilters, #soloBtn), .bait-time-option, .sasoi-info-accordion, .sasoi-score-select-arrow),
+button:not(.tab-btn, .solo-view, :where(#resetRecordFilters, #soloBtn), .bait-time-option, .sasoi-info-accordion, .sasoi-score-select-arrow),
 input:is([type="button"], [type="submit"], [type="reset"]),
 .reset-btn, .decrease-btn {
   border-radius: 9999px !important;
 }
 
+/* ダブルカウンター専用の横画面。固定配置の基準は画面全体にする */
+#soloViewRail { display:contents; }
+#soloViewRail .solo-view { display:none; }
+#appScaleWrapper.solo-wide {
+  width:100%; height:100%; padding:0;
+  background:radial-gradient(ellipse at 40% 40%,#225151,#0a292e 80%);
+  --rail:min(clamp(86px,11vw,96px), calc((100vh - var(--top-gap) - var(--bottom-gap) - 98px - 2 * clamp(6px,2vh,14px)) / 2));
+  --left-gap:max(10px,env(safe-area-inset-left));
+  --right-gap:max(10px,env(safe-area-inset-right));
+  --top-gap:max(10px,env(safe-area-inset-top));
+  --bottom-gap:max(10px,env(safe-area-inset-bottom));
+}
+.solo-wide #soloCounterScreen.screen {
+  position:absolute; inset:0; width:100%; height:100%;
+  max-width:none; margin:0; padding:0 0 0 var(--left-gap); background:transparent; box-shadow:none;
+}
+.solo-wide #sasoiToggleArea { display:none; }
+.solo-wide .soloCounterWrapper, .solo-wide #SasoiNoMeijinArea {
+  left:var(--view-x); top:var(--view-y);
+  transform:translate(-50%,-50%) scale(var(--counter-fit));
+
+}
+.solo-wide .soloCounterWrapper { width:342px; }
+.solo-wide .soloCounterWrapper, .solo-wide #sasoiGame, .solo-wide #sasoiMenu { touch-action:pan-x pan-y; }
+body:has(.solo-wide #SasoiNoMeijinArea[inert]) > #sasoiTouch { visibility:hidden !important; }
+body:has(.solo-wide) > #sasoiTouch { transform-origin:top left; scale:var(--touch-fit,1); }
+.solo-wide #soloViewRail .solo-view[hidden] {display:none;}
+.solo-wide #SasoiNoMeijinArea {
+  /* メニュー・ゲーム枠共通の上余白30pxを補正 */
+  transform:translate(-50%,-50%) scale(var(--game-fit)) translateY(-30px);
+}
+.solo-wide #soloCounterScreen > [inert] { visibility:hidden; }
+/* 回転アイコンの位置は全体表示でも固定する */
+body.solo-overview { background:#0a292e; }
+body.solo-turned {
+  position:fixed; inset:0 auto auto 0; width:100vh; height:100vw;
+  width:100dvh; height:100dvw; transform-origin:0 0;
+  transform:translateX(100vw) rotate(90deg);
+}
+.solo-turned #appScaleWrapper.solo-wide {
+  --rail:min(clamp(86px,11vh,96px), calc((100vw - var(--top-gap) - var(--bottom-gap) - 98px - 2 * clamp(6px,2vw,14px)) / 2));
+  --left-gap:max(10px,env(safe-area-inset-top));
+  --right-gap:max(10px,env(safe-area-inset-bottom));
+  --top-gap:max(10px,env(safe-area-inset-right));
+  --bottom-gap:max(10px,env(safe-area-inset-left));
+}
+.solo-turned .solo-wide #soloViewRail { --rail-gap:clamp(6px,2vw,14px); gap:var(--rail-gap); }
+body.solo-turned .graph-modal-content { max-height:90vw; margin:4vw auto; }
+body.solo-turned .ac-solo-modal-content { max-height:80vw; }
+body.solo-turned .sasoi-info-content { max-height:80vw; }
+
+/* 隣接する上下のボタン間には広げず、外側の余白だけを使う */
+.cell-buttons .solo-btn, #baitSetting { position:relative; }
+.cell-buttons .solo-btn::after, #graphBtnPlaceholder::after,
+#baitSetting::after, #sasoiToggleArea #soloRotate::after, #entryScreen #soloRotate::after {
+  content:""; position:absolute;
+}
+.cell-buttons .c-btn::after { inset:-7px -2px 0; }
+.cell-buttons .decrease-btn::after { inset:0 -2px -7px; }
+#graphBtnPlaceholder::after { inset:-8px -5px -2px; }
+#baitSetting::after { inset:-6px -4px -5px; }
+#sasoiToggleArea #soloRotate::after { inset:-7px; }
+#entryScreen #soloRotate::after { inset:-5px; }
+#storageNotice:not([hidden]) {
+  position:fixed; top:max(12px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
+  width:min(86vw,360px); padding:10px; background:#502510; color:white; font-size:14px;
+  z-index:2147483647; pointer-events:none; border-radius:10px;
+}
+#soloRotate[hidden] { display:none; }
+#soloRotate:not([hidden]) {
+  position:relative;
+  display:grid; place-items:center; width:44px; height:44px; margin:0; padding:0; z-index:1001;
+  background:linear-gradient(145deg,#285957,#09292c); color:#ffe7a7;
+  border:1px solid #e0c17c99; box-shadow:0 3px 8px #001b2055;
+  touch-action:manipulation;
+}
+#sasoiToggleArea #soloRotate:not([hidden]) {
+  position:absolute; left:50%; top:calc(50% - 2px); bottom:auto; transform:translate(-50%,-50%);
+  width:32px; height:32px; box-shadow:0 2px 5px #001b2033;
+}
+#sasoiToggleArea #soloRotate svg { width:24px; height:24px; }
+/* ホームの回転ボタンは下段の中央。横表示では開始と共有を左右に分ける。 */
+#entryScreen #soloRotate:not([hidden]) {
+  position:fixed; top:618px; left:50%; transform:translateX(-50%);
+  width:36px; height:36px; z-index:100;
+}
+#entryScreen #soloRotate svg { width:24px; height:24px; }
+#appScaleWrapper.home-wide { width:760px; height:360px; }
+.home-wide #entryScreen.active {
+  display:grid !important; max-width:none; height:340px;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-rows:72px 36px 36px 104px;
+  column-gap:28px; align-items:center;
+}
+.home-wide #entryScreen > :is(.title-container,#soloMain,.counter-solo-sub,#soloBtn) {
+  grid-column:1; margin:0 auto;
+}
+.home-wide #entryScreen .title-container { grid-row:1; }
+.home-wide #soloMain { grid-row:2; }
+.home-wide .counter-solo-sub { grid-row:3; }
+.home-wide #soloBtn { grid-row:4; }
+.home-wide #entryScreen > :is(.share-url-wrapper-compact,#openQrModal,#settingsFooter,.support-section) {
+  grid-column:2; margin:0 auto;
+}
+.home-wide #entryScreen .share-url-wrapper-compact { grid-row:1; width:100%; }
+.home-wide .share-label { margin-top:0; }
+.home-wide #openQrModal { grid-row:2; }
+.home-wide #settingsFooter { grid-row:3; }
+.home-wide .support-section { grid-row:4; }
+.home-wide #entryScreen #soloRotate:not([hidden]),
+.home-wide :is(.reloadFab,#appInfoBtn,#officialSiteBtn,#revivalBtn) { top:300px; margin-top:0; }
+.home-wide .smash-revival-content { max-height:296px; }
+body:has(.home-wide) .help-modal-content {
+  width:min(390px, 95%); max-height:94%; padding:10px 16px;
+}
+body:has(.home-wide) .help-modal-content h2 { margin:0 0 6px; }
+body:has(.home-wide) .help-close { margin:6px auto 0; }
+body:has(.home-wide) #qrModal .help-modal-content {
+  width:min(510px, 95%); max-width:510px; overflow:auto;
+  display:grid; grid-template-columns:200px 1fr; align-items:center; column-gap:18px;
+}
+body:has(.home-wide) #qrModal .modal-body { display:contents; }
+body:has(.home-wide) #qrModal p { margin:0; text-align:center; }
+body:has(.home-wide) #qrCanvas { grid-area:1/1/5/2; margin:0; }
+#soloRotate svg g { transform-origin:16px 16px; }
+#soloRotate[aria-pressed="false"] svg g { transform:rotate(90deg); }
+@media (prefers-reduced-motion:no-preference){
+  #soloRotate svg g { transition:transform .22s ease-out; }
+}
+.solo-wide #soloViewRail {
+  box-sizing:border-box; align-items:center;
+  position:absolute; right:var(--right-gap); top:var(--top-gap); bottom:var(--bottom-gap);
+  width:var(--rail); display:flex; flex-direction:column; justify-content:center;
+  --rail-gap:clamp(6px,2vh,14px); gap:var(--rail-gap); z-index:110;
+}
+.solo-wide #soloViewRail #soloRotate {
+  margin-top:calc(18px - var(--rail-gap));
+}
+.solo-wide #soloViewRail button:not(:where(#soloRotate)) {
+  position:relative; inset:auto; transform:none; margin:0;
+  box-sizing:border-box; width:100%; height:var(--rail); padding:0; text-align:center;
+  border:1px solid #e0c17c99; border-radius:16px;
+  background:linear-gradient(145deg,#285957e6,#09292cde);
+  color:#fff5d7; font:600 clamp(11px,calc(var(--rail) / 7),14px)/1.4 sans-serif;
+  box-shadow:inset 0 1px #ffffff24,0 4px 10px #001b2055;
+}
+.solo-wide #soloViewRail #doubleCounterBackBtn { height:36px; }
+.solo-wide #soloViewRail .solo-view:not([hidden]) { display:block; }
+.solo-wide #soloViewRail [aria-pressed="true"] {
+  background:linear-gradient(145deg,#fff2ba,#eac16b 65%,#c59141);
+  color:#123b39; border-color:#ffe7a7;
+}
+.solo-wide #soloViewRail button:enabled:active { filter:brightness(.85); }
+.solo-wide #soloViewRail .solo-view:disabled {
+  background:#42494c; color:#c5cacc; border-color:#747d80;
+  box-shadow:none; opacity:1; cursor:not-allowed;
+}
+.solo-wide:has(#baitTimerBtn.timeout) #soloViewRail [data-view="counter"]::after {
+  content:"餌交換"; position:absolute; top:-7px; right:-3px; padding:2px 6px;
+  background:#be2525; color:white; font-size:11px; border-radius:12px;
+}
+body:has(.solo-wide) .graph-modal-content { margin:4vh auto; }
+body:has(.solo-wide) .ac-solo-modal-content { max-height:80vh; overflow-y:auto; }
+@media (prefers-reduced-motion:no-preference){
+  .solo-wide #soloViewRail button { animation:soloRailIn .26s ease-out; }
+  .solo-wide #soloCounterScreen > :is(.soloCounterWrapper,#SasoiNoMeijinArea):not([inert]) {
+    animation:soloViewIn .18s ease-out;
+  }
+}
+@keyframes soloRailIn { from{opacity:0;translate:12px 0} }
+@keyframes soloViewIn { from{opacity:0} }
 </style>
 </head>
 
 <!--------------------------------------------- HTML始め --------------------------------------------->
 
 <body>
+<div id="storageNotice" role="alert" hidden></div>
+<script>
+// 通常の読み書き専用。QR復元時のスナップショット・ロールバックは別管理。
+const biteStore = (() => {
+  const object = v => v !== null && typeof v === "object" && !Array.isArray(v);
+  const count = v => Number.isSafeInteger(v) && v >= 0;
+  const date = v => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) &&
+    Number.isFinite(Date.parse(v)) && new Date(v).toISOString().startsWith(v);
+  const hourly = h => ["left","right","total"].every(k =>
+    Array.isArray(h?.[k]) && h[k].length === 24 && h[k].every(count));
+  const rules = {
+    liveHourlyHistory: v => date(v?.date) && hourly(v.history),
+    soloRecords: v => Array.isArray(v) && v.every(r => typeof r?.id === "string" &&
+      r.id && date(r.date) && count(r.total) && hourly(r.hourly)) &&
+      new Set(v.map(r => r.id)).size === v.length,
+    partnerMindTrips: v => Array.isArray(v) && v.every(object),
+    partnerMindConversation: v => object(v) && ["interest","reasons","topics"].every(k =>
+      v[k] == null || object(v[k])),
+    partnerMindMemory: v => object(v) && ["journal","multiCatch"].every(k =>
+      v[k] == null || object(v[k])),
+    partnerMindMilestones: object,
+    sasoiClearHistory_v1: v => object(v) && Object.values(v).every(b => typeof b === "boolean"),
+    sasoiCatchRecordHighScores: v => object(v) && Object.values(v).every(count),
+    baitTimerMinutes: v => count(v) && v > 0,
+    baitEndTime: count,
+    baitTimeoutTime: count,
+    hitoriCounterColors: v => object(v) && ["leftIndex","rightIndex","wrapperIndex"].every(k =>
+      v[k] == null || count(v[k])),
+    myTents: v => Array.isArray(v) && v.every(object),
+    soloUserRecords: v => Array.isArray(v) && v.every(object)
+  };
+  function validate(key, raw) {
+    const rule = key.startsWith("sasoiGaugeHighScore_") ?
+      v => Number.isFinite(v) && v >= 0 : rules[key];
+    if (!rule) return;
+    try { if (rule(JSON.parse(raw))) return; } catch {}
+    throw new Error("保存形式を確認できません。対象キー " + key);
+  }
+
+  const blocked = new Set();
+  let noticeTimer;
+  function warn(message) {
+    const box = document.getElementById("storageNotice");
+    if (!box.hidden) return;
+    box.textContent = message;
+    box.hidden = false;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => box.hidden = true, 8000);
+  }
+  function getItem(key) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw !== null) validate(key, raw);
+      blocked.delete(key);
+      return raw;
+    } catch (error) {
+      if (!blocked.has(key)) {
+        console.warn(key, error);
+        warn("一部のデータを読み込めません。元のデータを保護し、該当項目の保存を停止しています。");
+      }
+      blocked.add(key);
+      return null;
+    }
+  }
+  function change(key, value, remove) {
+    // 読み込み失敗後の初期値で原本を上書きしない。
+    if (!remove) {
+      if (blocked.has(key)) {
+        warn("読み込めなかった項目は保存できません。元のデータを保護しています。");
+        return false;
+      }
+      getItem(key);
+      if (blocked.has(key)) return false;
+    }
+    try {
+      const raw = remove ? null : String(value);
+      if (remove) localStorage.removeItem(key);
+      else {
+        validate(key, raw);
+        localStorage.setItem(key, raw);
+      }
+      if (localStorage.getItem(key) !== raw) throw new Error("保存後の確認に失敗");
+      blocked.delete(key);
+      return true;
+    } catch (error) {
+      console.warn(key, error);
+      warn("端末に変更を保存できません。空き容量とブラウザの設定をご確認ください。");
+      return false;
+    }
+  }
+  return {getItem, validate, failed:key => blocked.has(key),
+    setItem:(key,value) => change(key,value,false),
+    removeItem:key => change(key,null,true)};
+})();
+</script>
+<button id="soloRotate" type="button" hidden aria-label="縦画面の全体表示" aria-pressed="false">
+  <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <g>
+      <rect x="10" y="6" width="12" height="20" rx="2.5"/><path d="M15 23h2"/>
+      <path d="M16 2a14 14 0 0 1 14 14m-4-4 4 4 1-5M16 30A14 14 0 0 1 2 16m4 4-4-4-1 5"/>
+    </g>
+  </svg>
+</button>
 
 <!-- ★ 起動時タイトル演出（スプラッシュ） -->
 <div id="titleWrapper" style="display:flex;">
+  <button type="button" id="titleSkip" hidden><span>タップでスキップ</span></button>
   <div id="titleScreen">
     <!-- 初期は空。JSで差し込む -->
   </div>
@@ -5129,6 +5455,13 @@ input:is([type="button"], [type="submit"], [type="reset"]),
 
 <!---------------------- 誘いの名人ON・OFF ---------------------->
 <div id="sasoiToggleArea">
+  <div id="soloWakeControl" class="sasoi-toggle-text">
+    <label class="sasoi-switch">
+      <input type="checkbox" id="soloWake" role="switch" aria-label="常時点灯">
+      <span class="sasoi-slider"></span>
+    </label>
+    <span id="soloWakeLabel" aria-live="polite">常時点灯</span>
+  </div>
 
   <span class="sasoi-toggle-text">
     誘いの名人
@@ -5151,6 +5484,13 @@ input:is([type="button"], [type="submit"], [type="reset"]),
   </div>
   <!---------------------- /誘いの名人 ---------------------->
 
+<nav id="soloViewRail" aria-label="横画面の表示切り替え">
+  <button class="solo-view" type="button" data-view="counter" aria-label="ダブルカウンター">
+    ダブル<br>カウンター
+  </button>
+  <button class="solo-view" type="button" data-view="game">
+    誘いの名人
+  </button>
 <!-- 戻るボタンは wrapper の外 -->
 <button
   id="doubleCounterBackBtn"
@@ -5159,6 +5499,7 @@ input:is([type="button"], [type="submit"], [type="reset"]),
 >
   ホーム画面へ
 </button>
+</nav>
 </div>
 
 
@@ -5272,6 +5613,7 @@ input:is([type="button"], [type="submit"], [type="reset"]),
         </div>
 
 
+        <div id="revivalLastBackup" role="status"></div>
         <!-- バックアップ作成 -->
 
         <button
@@ -6343,7 +6685,16 @@ QRコードの生成・読み取りなどに使用するプログラムライブ
 <div class="accordion-content">
 
   <p>
-    使い方はとても簡単です。
+    <strong>常時点灯</strong><br>
+    縦表示の左下でONにすると、カウンターやゲームを表示中に自動消灯を抑えます。ホームに戻ると解除し、再び開くと設定を引き継ぎます。
+    電池の消費が増えるため、初期設定はOFFです。省電力設定などで点灯を維持できないときは「点灯休止」と表示します。
+    常時点灯に対応していない端末では「点灯非対応」と表示されます。
+  </p>
+  <p>
+    横画面では右側のボタンでカウンターと「誘いの名人」を切り替えられます。「誘いの名人」がOFFのときは、ボタンがグレーになり選択できません。回転ボタンはホーム画面の下部中央にあります。カウンター画面では、縦表示のときは「ホーム画面へ」の上、横表示のときはその下にあります。端末の向きを変えずに縦表示と横表示を切り替えられ、ホームとカウンターの移動時も表示の向きを維持します。
+  </p>
+  <p>
+    プレイ中にカウンターに切り替えるとゲームは一時停止します。ゲームに戻り、▶で再開してください。餌交換タイマーはゲーム中も進み、時間になるとカウンターボタンに「餌交換」と表示します。
   </p>
 
   <p>
@@ -6674,6 +7025,7 @@ QRコードの生成・読み取りなどに使用するプログラムライブ
     <strong>元の端末で保存する</strong><br>
     ⇧から「QRコードを作成」を押し、「QRコード画像を保存」で画像を保存します。
     複数枚に分かれたら「次へ」で切り替え、同じIDの画像を1枚ずつすべて保存してください。
+    「最終バックアップ」は、このブラウザですべての画像の保存ボタンを押したバックアップの作成日時です。端末に画像が保存されたかは、保存先で確認してください。
   </p>
   <p>
     <strong>引継ぎ先で読み込む</strong><br>
@@ -6888,6 +7240,15 @@ function playTitleSequence() {
 
   if (app) app.style.display = 'none';
   titleWrapper.style.display = 'flex';
+  const skip = document.getElementById('titleSkip');
+  const timers = [];
+  let finished = false;
+  function scheduleTitle(callback, delay){
+    timers.push(window.setTimeout(callback, delay));
+  }
+  skip.hidden = true;
+  skip.addEventListener('click', finishTitle);
+  scheduleTitle(() => { skip.hidden = false; }, 2000);
 
   // ① 会社名表示（フェードイン + ズーム）
   titleScreen.innerHTML = `
@@ -6929,13 +7290,13 @@ function playTitleSequence() {
   const company = document.getElementById('companyName');
   const sub = document.getElementById('companySub');
 
-  setTimeout(() => {
+  scheduleTitle(() => {
     // 会社名フェードイン + ズーム
     company.style.opacity = 1;
     company.style.transform = 'scale(1.1)';
 
     // サブタイトルを左からスッと出す
-    setTimeout(() => {
+    scheduleTitle(() => {
       sub.style.opacity = 1;
       sub.style.transform = 'translateX(0)';
     }, 300);
@@ -6943,7 +7304,7 @@ function playTitleSequence() {
   }, 100);
 
   // 会社名表示後、フェードアウト + 縮小
-  setTimeout(() => {
+  scheduleTitle(() => {
     company.style.opacity = 0;
     company.style.transform = 'scale(1.3)';
   }, 2000);
@@ -6951,7 +7312,7 @@ function playTitleSequence() {
   // ============================
   // ② タイトル表示
   // ============================
-  setTimeout(() => {
+  scheduleTitle(() => {
     titleScreen.innerHTML = `
       <h1 id="titleText">
         <span class="title-main">ダブルカウンターアプリ</span>
@@ -6963,7 +7324,7 @@ function playTitleSequence() {
   // ============================
   // ③ Bite!! 演出
   // ============================
-  setTimeout(() => {
+  scheduleTitle(() => {
 
     titleScreen.innerHTML = `
       <div id="biteStage" style="
@@ -7026,46 +7387,46 @@ const rightEye = document.getElementById('rightEye');
     const stage = document.getElementById('biteStage');
 
 // ① 餌だけ落ちる
-setTimeout(() => {
+scheduleTitle(() => {
   D.style.animation = 'dotDropTease 2.4s ease forwards';
 }, 800);
 
 // ② 右魚 登場 → 止まる → 餌へ
-setTimeout(() => {
+scheduleTitle(() => {
   R.style.opacity = 1;
   R.style.animation = 'fishEnterRightStop 1.8s ease forwards';
 }, 3300);
 
 // ③ 右魚 つんつん
-setTimeout(() => {
+scheduleTitle(() => {
   R.style.animation = 'pokeRightDouble .9s ease forwards';
 }, 4800);
 
 // ④ 左魚 登場
-setTimeout(() => {
+scheduleTitle(() => {
   L.style.opacity = 1;
   L.style.animation = 'fishEnterLeft 1.4s ease forwards';
 }, 5600);
 
 // ⑤ 左魚 つん
-setTimeout(() => {
+scheduleTitle(() => {
   L.style.animation = 'pokeLeftSingle .7s ease forwards';
 }, 6700);
 
 // ⑥ Bite!!
-setTimeout(() => {
+scheduleTitle(() => {
   T.style.animation = 'frameInRight 1s ease forwards';
   T.classList.add('fishing');
   S.classList.add('fishing');
 }, 8100); // 6700 + 1.4sくらい
 
 // ⑦ ダブルバイト!!（必ず表示）
-setTimeout(() => {
+scheduleTitle(() => {
   S.style.animation = 'floatUp 1.4s ease forwards';
 }, 9100); // Bite!! の後 1s程度で表示
 
 // ⑧ 日本語の2つ目の「!」が上がり切ったら白フェード
-setTimeout(() => {
+scheduleTitle(() => {
 
   stage.style.transition = 'background 2.4s ease, color 2.4s ease';
   stage.style.background = '#ffffff';
@@ -7091,7 +7452,7 @@ function blinkEyes() {
 // ---------------------------------
 // 目パチパチ前に位置を固定
 // ---------------------------------
-setTimeout(() => {
+scheduleTitle(() => {
 
   // アニメーション停止
   L.style.animation = "none";
@@ -7109,7 +7470,7 @@ setTimeout(() => {
 // ---------------------------------
 // 日本語の最後の「!」が戻ったら瞬き
 // ---------------------------------
-setTimeout(() => {
+scheduleTitle(() => {
 
   blinkEyes();
 
@@ -7119,7 +7480,7 @@ setTimeout(() => {
 // ---------------------------------
 // 余韻を持たせてもう一度
 // ---------------------------------
-setTimeout(() => {
+scheduleTitle(() => {
 
   blinkEyes();
 
@@ -7130,8 +7491,15 @@ setTimeout(() => {
 // ============================
 // 終了 → 初期画面
 // ============================
-setTimeout(() => {
+scheduleTitle(finishTitle, 22590);
 
+function finishTitle(){
+  if(finished) return;
+  finished = true;
+  timers.forEach(id => clearTimeout(id));
+  skip.removeEventListener('click', finishTitle);
+  skip.hidden = true;
+  titleScreen.replaceChildren();
   titleWrapper.style.display = 'none';
 
   if (app) {
@@ -7165,7 +7533,7 @@ setTimeout(() => {
   );
 
 
-}, 22590);
+}
 
 }
 // ----------------------------------- タイトル演出関数 -----------------------------------
@@ -7241,7 +7609,7 @@ function showScreen(id){
 // ----------------------------
 // localStorage から復元
 let tournaments = [];
-const saved = localStorage.getItem("myTents");
+const saved = biteStore.getItem("myTents");
 if (saved) tournaments = JSON.parse(saved);
 
 const selectedTentDisplay = document.getElementById("selectedTentDisplay");
@@ -7416,7 +7784,7 @@ createBtn.onclick = () => {
 
   const pass = Math.random().toString(36).slice(-6);
   tournaments.push({ name, pass });
-  localStorage.setItem("myTents", JSON.stringify(tournaments));
+  if (!biteStore.setItem("myTents", JSON.stringify(tournaments))) { tournaments.pop(); return; }
   orgName.value = "";
   renderLists(tournaments);
 selectedTentIndex = null;
@@ -7568,8 +7936,11 @@ function renderDeleteTentList(){
 // 3. 削除
 function confirmDeleteTent(){
   if(tentToDeleteIndex===null) return;
-  tournaments.splice(tentToDeleteIndex,1);
-  localStorage.setItem("myTents",JSON.stringify(tournaments));
+  const removed = tournaments.splice(tentToDeleteIndex,1);
+  if (!biteStore.setItem("myTents",JSON.stringify(tournaments))) {
+    tournaments.splice(tentToDeleteIndex,0,...removed);
+    return;
+  }
   renderLists(tournaments);
 selectedTentIndex = null;
 selectedTentDisplay.textContent = "";
@@ -7761,7 +8132,7 @@ const TITLE_SKIP_MINUTES = 5;
 window.addEventListener('load', () => {
 
   const lastHidden =
-    Number(localStorage.getItem("lastHiddenTime") || 0);
+    Number(biteStore.getItem("lastHiddenTime") || 0);
 
   const elapsed =
     Date.now() - lastHidden;
@@ -8170,7 +8541,7 @@ function migrateSoloRecordDates() {
       record.date = localDate;
       changed = true;
     }
-    if (changed) localStorage.setItem("soloRecords", JSON.stringify(records));
+    if (changed) biteStore.setItem("soloRecords", JSON.stringify(records));
   } catch (error) {
     console.warn("Could not migrate solo record dates", error);
   }
@@ -8181,7 +8552,7 @@ migrateSoloRecordDates();
 // 釣果レポートは手動保存のみ。日付変更時は当日の作業用カウントだけを初期化する。
 let soloHistoryDate = getSoloLocalDate(new Date());
 let soloDayTimer;
-let soloWarningDate = localStorage.getItem("soloDayWarningDate");
+let soloWarningDate = biteStore.getItem("soloDayWarningDate");
 const soloWarningText = "まもなく日付が変わります。\n午前0時に現在の釣果がリセットされます。\n必要な釣果は今のうちに保存してください。";
 
 function checkSoloDay(now = new Date()) {
@@ -8189,6 +8560,7 @@ function checkSoloDay(now = new Date()) {
   if (soloHistoryDate === today) return false;
 
   // 日付の異なる作業履歴は復元対象外。保存済みレポートには触れない。
+  liveHistoryPending = false;
   soloHistoryDate = today;
   closeResetSoloModal();
   closeAcConfirmModal();
@@ -8230,7 +8602,7 @@ function warnBeforeSoloReset(now) {
   showInfo(soloWarningText);
   soloWarningDate = soloHistoryDate;
   try {
-    localStorage.setItem("soloDayWarningDate", soloWarningDate);
+    biteStore.setItem("soloDayWarningDate", soloWarningDate);
   } catch (error) {
     console.warn("日付変更の通知日を記録できませんでした", error);
   }
@@ -8252,6 +8624,7 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) scheduleSoloDayCheck();
 });
 
+let liveHistoryPending = false;
 function saveLiveHourlyHistory() {
   const today = soloHistoryDate;
 
@@ -8261,11 +8634,21 @@ function saveLiveHourlyHistory() {
     history: liveHourlyHistory
   };
 
-  localStorage.setItem("liveHourlyHistory", JSON.stringify(data));
+  liveHistoryPending = !biteStore.setItem("liveHourlyHistory", JSON.stringify(data));
 }
 
 function loadLiveHourlyHistory() {
-  const saved = JSON.parse(localStorage.getItem("liveHourlyHistory") || "null");
+  // 同日中は保存に失敗しても、ホーム往復で古い記録へ巻き戻さない。
+  if (liveHistoryPending && soloHistoryDate === getSoloLocalDate(new Date())) {
+    for (const side of ["left","right","total"]) soloHourlyHistory[side] = [...liveHourlyHistory[side]];
+    return;
+  }
+  liveHistoryPending = false;
+  const saved = JSON.parse(biteStore.getItem("liveHourlyHistory") || "null");
+  if (biteStore.failed("liveHourlyHistory") && soloHistoryDate === getSoloLocalDate(new Date())) {
+    for (const side of ["left","right","total"]) soloHourlyHistory[side] = [...liveHourlyHistory[side]];
+    return;
+  }
 
   const now = new Date();
   const today = getSoloLocalDate(now);
@@ -8278,7 +8661,7 @@ function loadLiveHourlyHistory() {
     saved.date = today;
     saved.dateBasis = "local";
     try {
-      localStorage.setItem("liveHourlyHistory", JSON.stringify(saved));
+      biteStore.setItem("liveHourlyHistory", JSON.stringify(saved));
     } catch (error) {
       console.warn("Could not migrate live hourly history", error);
     }
@@ -8411,7 +8794,11 @@ function saveSoloResult() {
     hourly: JSON.parse(JSON.stringify(liveHourlyHistory))
   };
 
-  const saved = JSON.parse(localStorage.getItem("soloRecords") || "[]");
+  const saved = getSoloRecords();
+  if (biteStore.failed("soloRecords")) {
+    showInfo("保存済みレポートを読み込めないため、釣果を追加できません。元のデータは残しています。", "danger");
+    return;
+  }
 
   if (saved.length >= SOLO_RECORD_LIMIT) {
     showInfo("保存上限の200件に達しました。\n新しい釣果は保存されていません。\n不要なレポートを選んで削除してください。", "danger");
@@ -8420,7 +8807,7 @@ function saveSoloResult() {
 
   saved.push(record);
   try {
-    localStorage.setItem("soloRecords", JSON.stringify(saved));
+    if (!biteStore.setItem("soloRecords", JSON.stringify(saved))) throw new Error("レポート更新失敗");
   } catch (error) {
     showInfo("釣果を保存できませんでした。\n端末の空き容量やブラウザの設定をご確認ください。", "danger");
     return;
@@ -8518,6 +8905,7 @@ function closeDeleteConfirm() {
   if (deleteBtn) {
     deleteBtn.addEventListener("click", () => {
       const records = getSoloRecords();
+      if (biteStore.failed("soloRecords")) return showInfo("保存済みレポートを読み込めません。", "danger");
       const target = currentRecordId && records.find(r => r.id === currentRecordId);
       if (!records.length) {
         showInfo("保存済みのレポートはありません");
@@ -8587,7 +8975,7 @@ function deleteSelectedSoloRecord(records, targets, cleanup) {
       return;
     }
     afterDelete = JSON.stringify(remaining);
-    localStorage.setItem("soloRecords", afterDelete);
+    if (!biteStore.setItem("soloRecords", afterDelete)) throw new Error("レポート更新失敗");
   } catch (error) {
     showInfo("レポートを削除できませんでした。", "danger");
     return;
@@ -8604,12 +8992,12 @@ function deleteSelectedSoloRecord(records, targets, cleanup) {
   undo.textContent = "元に戻す";
   undo.onclick = () => {
     try {
-      if (localStorage.getItem("soloRecords") !== afterDelete) {
+      if (biteStore.getItem("soloRecords") !== afterDelete) {
         showInfo("保存内容が変わったため、元に戻せません。", "danger");
         renderSavedRecordList();
         return;
       }
-      localStorage.setItem("soloRecords", JSON.stringify(records));
+      if (!biteStore.setItem("soloRecords", JSON.stringify(records))) throw new Error("レポート更新失敗");
     } catch (error) {
       infoText.textContent = "復元できませんでした。空き容量をご確認ください。";
       return;
@@ -8623,7 +9011,7 @@ function deleteSelectedSoloRecord(records, targets, cleanup) {
 
 // ==================== 保存データ一覧を取得する関数 ====================
 function getSoloRecords() {
-  return JSON.parse(localStorage.getItem("soloRecords") || "[]");
+  return JSON.parse(biteStore.getItem("soloRecords") || "[]");
 }
 
 // ==================== 保存一覧をセレクトに反映 ====================
@@ -8685,7 +9073,7 @@ function renderSavedRecordList(keepFilter = false) {
     (!recordMonth.value || String(r.date).slice(5, 7) === recordMonth.value)
   ).reverse();
   document.getElementById("recordCount").textContent =
-    `保存 ${records.length}/${SOLO_RECORD_LIMIT}件`;
+    biteStore.failed("soloRecords") ? "読込エラー" : `保存 ${records.length}/${SOLO_RECORD_LIMIT}件`;
 
   select.innerHTML = "";
 
@@ -9005,15 +9393,15 @@ wrapperSlider.addEventListener("wheel", e => {
 // タッチ / スワイプ対応
 let startYWrapper = null;
 wrapperSlider.addEventListener("touchstart", e => {
-  startYWrapper = e.touches[0].clientY;
+  startYWrapper = soloAxes.y(e.touches[0]);
 });
 wrapperSlider.addEventListener("touchmove", e => {
   if (startYWrapper === null) return;
 
-  const delta = startYWrapper - e.touches[0].clientY;
+  const delta = startYWrapper - soloAxes.y(e.touches[0]);
   if (Math.abs(delta) > 10) {
     changeWrapperColor(delta);
-    startYWrapper = e.touches[0].clientY;
+    startYWrapper = soloAxes.y(e.touches[0]);
   }
   e.preventDefault();
 });
@@ -9295,24 +9683,24 @@ rightBox.addEventListener("wheel", e => {
 let startYLeft = null;
 let startYRight = null;
 
-leftBox.addEventListener("touchstart", e => startYLeft = e.touches[0].clientY);
+leftBox.addEventListener("touchstart", e => startYLeft = soloAxes.y(e.touches[0]));
 leftBox.addEventListener("touchmove", e => {
   if (startYLeft === null) return;
-  const delta = startYLeft - e.touches[0].clientY;
+  const delta = startYLeft - soloAxes.y(e.touches[0]);
   if (Math.abs(delta) > 10) {
     changeLeftColor(delta);
-    startYLeft = e.touches[0].clientY;
+    startYLeft = soloAxes.y(e.touches[0]);
   }
   e.preventDefault();
 });
 
-rightBox.addEventListener("touchstart", e => startYRight = e.touches[0].clientY);
+rightBox.addEventListener("touchstart", e => startYRight = soloAxes.y(e.touches[0]));
 rightBox.addEventListener("touchmove", e => {
   if (startYRight === null) return;
-  const delta = startYRight - e.touches[0].clientY;
+  const delta = startYRight - soloAxes.y(e.touches[0]);
   if (Math.abs(delta) > 10) {
     changeRightColor(delta);
-    startYRight = e.touches[0].clientY;
+    startYRight = soloAxes.y(e.touches[0]);
   }
   e.preventDefault();
 });
@@ -9332,10 +9720,9 @@ window.addEventListener("DOMContentLoaded", () => {
   let saved = null;
 
   try {
-    saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    saved = JSON.parse(biteStore.getItem(STORAGE_KEY));
   } catch (e) {
-    // 保存データ破損時
-    localStorage.removeItem(STORAGE_KEY);
+    // 読み取れなくても原本は削除しない。
     saved = null;
   }
 
@@ -9403,13 +9790,13 @@ const data = {
   rightIndex
 };
 
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    if (!biteStore.setItem(STORAGE_KEY, JSON.stringify(data))) return;
 
     isLocked = true;
     lockButton.classList.add("locked");
   } else {
     // アンロック：保存を削除
-    localStorage.removeItem(STORAGE_KEY);
+    if (!biteStore.removeItem(STORAGE_KEY)) return;
 
     isLocked = false;
     lockButton.classList.remove("locked");
@@ -9452,7 +9839,7 @@ const locationCache = {};
 let isSearching = false;
 let safeDateInterval = null;
 let lastRegion = "地域";
-let lastSearchedRegion = localStorage.getItem("lastSearchedRegion") || "";
+let lastSearchedRegion = biteStore.getItem("lastSearchedRegion") || "";
 let lastLat = 37.75;
 let lastLon = 140.47;
 let weatherInterval = null;
@@ -9688,7 +10075,7 @@ if(lastSearchedRegion){
 document.getElementById("weatherBox").onclick = ()=>{
     const modal = document.getElementById("addressModal");
     const addressInput = document.getElementById("addressInput");
-    addressInput.value = localStorage.getItem("lastSearchedRegion") || "";
+    addressInput.value = biteStore.getItem("lastSearchedRegion") || "";
 
     const resolved = document.getElementById("resolvedAddress");
     if(resolved) resolved.textContent = "";
@@ -9753,7 +10140,7 @@ document.getElementById("addressConfirmBtn").onclick = ()=>{
     // 入力フォームに検索済みフル住所を反映（_pendingAddress は null でも大丈夫）
     if(window._pendingAddress){
         document.getElementById("addressInput").value = window._pendingAddress;
-        localStorage.setItem("lastSearchedRegion", window._pendingAddress);
+        biteStore.setItem("lastSearchedRegion", window._pendingAddress);
     }
     // モーダルを閉じる
     document.getElementById("addressModal").style.display="none";
@@ -9830,9 +10217,7 @@ function confirmAllClearSolo() {
   liveHourlyHistory = JSON.parse(JSON.stringify(soloHourlyHistory));
 
   // --- localStorage削除（存在すれば） ---
-  if (typeof localStorage !== "undefined") {
-    localStorage.removeItem("liveHourlyHistory");
-  }
+  liveHistoryPending = !biteStore.removeItem("liveHourlyHistory");
 
  // --- グラフ再描画（存在すれば） ---
 if (typeof updateGraphDisplay === "function") {
@@ -10017,10 +10402,10 @@ function setupSoloSendButton() {
   };
 
   // ------------------- 永続ユーザーIDを復元／生成 -------------------
-  let userId = localStorage.getItem("soloUserId");
+  let userId = biteStore.getItem("soloUserId");
   if (!userId) {
     userId = crypto.randomUUID();
-    localStorage.setItem("soloUserId", userId);
+    biteStore.setItem("soloUserId", userId);
   }
   sendBtn.dataset.userId = userId;
 
@@ -10053,14 +10438,14 @@ function setupSoloSendButton() {
     };
 
     // ★ ニックネーム専用ストレージに保存
-    const savedRecords = JSON.parse(localStorage.getItem("soloUserRecords") || "[]");
+    const savedRecords = JSON.parse(biteStore.getItem("soloUserRecords") || "[]");
     const existingIndex = savedRecords.findIndex(r => r.id === record.id);
     if (existingIndex >= 0) {
       savedRecords[existingIndex] = record;
     } else {
       savedRecords.push(record);
     }
-    localStorage.setItem("soloUserRecords", JSON.stringify(savedRecords));
+    if (!biteStore.setItem("soloUserRecords", JSON.stringify(savedRecords))) return;
 
     console.log("ニックネーム保存:", record);
 
@@ -10076,7 +10461,7 @@ function restoreSoloNameMsg() {
   const msgInput  = document.getElementById("soloMsg");
 
   // ★ ニックネーム専用ストレージ
-  const savedRecords = JSON.parse(localStorage.getItem("soloUserRecords") || "[]");
+  const savedRecords = JSON.parse(biteStore.getItem("soloUserRecords") || "[]");
   if (savedRecords.length === 0) return;
 
   const sendBtn = document.getElementById("soloSendBtn");
@@ -10228,28 +10613,28 @@ function updateBaitTimerDisplay(mode = "countdown", seconds = baitTimerSeconds) 
 // =========================================
 function saveBaitTimerState(){
 
-    localStorage.setItem(
+    biteStore.setItem(
         "baitTimerMinutes",
         baitTimerMinutes
     );
 
-    localStorage.setItem(
+    biteStore.setItem(
         "baitEndTime",
         baitEndTime
     );
 
-    localStorage.setItem(
+    biteStore.setItem(
         "baitTimeoutTime",
         baitTimeoutTime
     );
 
-    localStorage.setItem(
+    biteStore.setItem(
         "baitVibrationDone",
         baitVibrationDone
     );
 
     // ★追加
-    localStorage.setItem(
+    biteStore.setItem(
         "baitTimerRunning",
         "true"
     );
@@ -10262,14 +10647,14 @@ function saveBaitTimerState(){
 function clearBaitTimerState(){
     document.getElementById("baitTimerBtn")?.classList.remove("timeout", "bait-shake");
 
-    localStorage.removeItem("baitEndTime");
+    biteStore.removeItem("baitEndTime");
 
-    localStorage.removeItem("baitTimeoutTime");
+    biteStore.removeItem("baitTimeoutTime");
 
-    localStorage.removeItem("baitVibrationDone");
+    biteStore.removeItem("baitVibrationDone");
 
     // ★追加
-    localStorage.removeItem("baitTimerRunning");
+    biteStore.removeItem("baitTimerRunning");
 
 }
 
@@ -10508,18 +10893,18 @@ function restoreBaitTimer(){
 
     const savedEnd =
         Number(
-            localStorage.getItem("baitEndTime") || 0
+            biteStore.getItem("baitEndTime") || 0
         );
 
 
     const savedTimeout =
         Number(
-            localStorage.getItem("baitTimeoutTime") || 0
+            biteStore.getItem("baitTimeoutTime") || 0
         );
 
 
     const savedVibration =
-        localStorage.getItem("baitVibrationDone");
+        biteStore.getItem("baitVibrationDone");
 
 
     if(savedVibration !== null){
@@ -10983,14 +11368,195 @@ function closeTokdotStory(){
 // ----------------------------
 // スケーリング処理
 // ----------------------------
+// 表示だけを切り替え、既存のカウンターとゲームの状態を維持する。
+// 時計回りに90度回した場合だけ、端末座標をアプリ内の軸に戻す。
+const soloAxes = {
+  turned:false,
+  x(point){ return this.turned ? point.clientY : point.clientX; },
+  y(point){ return this.turned ? innerWidth - point.clientX : point.clientY; },
+  rect(element){
+    const r = element.getBoundingClientRect();
+    if(!this.turned) return r;
+    return {left:r.top, top:innerWidth-r.right, width:r.height, height:r.width,
+            right:r.bottom, bottom:innerWidth-r.left};
+  }
+};
+
+function initSoloWakeLock(){
+  const screen = document.getElementById("soloCounterScreen");
+  const toggle = document.getElementById("soloWake");
+  const label = document.getElementById("soloWakeLabel");
+  const key = "soloWakeEnabled";
+  if(typeof navigator.wakeLock?.request !== "function"){
+    toggle.disabled = true;
+    label.textContent = "点灯非対応";
+    return;
+  }
+  try { toggle.checked = biteStore.getItem(key) === "true"; }
+  catch { toggle.checked = false; }
+  let lock = null;
+  let pending = false;
+  let away = false;
+  function wanted(){
+    return toggle.checked && !away && document.visibilityState === "visible" &&
+      screen.classList.contains("active");
+  }
+  function status(){
+    const idle = wanted() && !lock && !pending;
+    label.textContent = idle ? "点灯休止" : "常時点灯";
+    document.getElementById("soloWakeControl").classList.toggle("idle", idle);
+  }
+  async function sync(){
+    if(!wanted()){
+      const old = lock;
+      lock = null;
+      status();
+      if(old) await old.release().catch(() => {});
+      return;
+    }
+    if(lock || pending) return;
+    pending = true;
+    try {
+      const acquired = await navigator.wakeLock.request("screen");
+      if(!acquired.released){
+        lock = acquired;
+        acquired.addEventListener("release", () => {
+          if(lock === acquired){ lock = null; status(); }
+        }, {once:true});
+      }
+    } catch (error) {
+      console.warn("常時点灯を利用できません", error);
+    } finally {
+      pending = false;
+      if(lock && !wanted()) sync();
+      else status();
+    }
+  }
+  toggle.addEventListener("change", () => {
+    try { biteStore.setItem(key, String(toggle.checked)); }
+    catch (error) { console.warn("点灯設定を保存できません", error); }
+    sync();
+  });
+  new MutationObserver(sync).observe(screen, {attributes:true, attributeFilter:["class"]});
+  document.addEventListener("visibilitychange", sync);
+  window.addEventListener("pagehide", () => { away = true; sync(); });
+  window.addEventListener("pageshow", () => { away = false; sync(); });
+  sync();
+}
+document.addEventListener("DOMContentLoaded", initSoloWakeLock);
+
+function initSoloWideView(){
+  const app = document.getElementById("appScaleWrapper");
+  const screen = document.getElementById("soloCounterScreen");
+  const counter = screen.querySelector(".soloCounterWrapper");
+  const game = document.getElementById("SasoiNoMeijinArea");
+  const toggle = document.getElementById("sasoiToggleBtn");
+  const rail = document.getElementById("soloViewRail");
+  const gameButton = rail.querySelector('[data-view="game"]');
+  const home = document.getElementById("entryScreen");
+  const rotate = document.getElementById("soloRotate");
+  let overview = false;
+  let previousMode = null;
+  let mode = null;
+
+  function fit(){
+    if(!mode) return;
+    const r = soloAxes.rect(rail);
+    const left = parseFloat(getComputedStyle(screen).paddingLeft);
+    const width = Math.max(1,r.left - left - 12);
+    const height = Math.max(1,r.height);
+    screen.style.setProperty("--view-x", (left + width / 2) + "px");
+    screen.style.setProperty("--view-y", (r.top + height / 2) + "px");
+    screen.style.setProperty("--counter-fit", Math.min(width / counter.offsetWidth, height / counter.offsetHeight));
+    screen.style.setProperty("--game-fit", Math.min(width / 390, height / 200));
+  }
+
+  function pauseGame(){
+    game.dispatchEvent(new Event("sasoi-request-pause"));
+  }
+
+  function update(requested){
+    const atHome = home.classList.contains("active");
+    const active = atHome || screen.classList.contains("active");
+    const landscape = innerWidth > innerHeight;
+    if(!active || landscape) soloAxes.turned = false;
+    if(!active || !landscape) overview = false;
+    if(!active) previousMode = null;
+    const wide = active && (soloAxes.turned || (landscape && !overview));
+    document.body.classList.toggle("solo-turned", soloAxes.turned);
+    document.body.classList.toggle("solo-overview", overview);
+    rotate.hidden = !active;
+    const host = atHome ? home : wide ? rail : document.getElementById("sasoiToggleArea");
+    if(rotate.parentElement !== host) host.append(rotate);
+    rotate.setAttribute("aria-pressed", String(!wide));
+    rotate.title = wide ? "縦表示に切り替える" : "横表示に切り替える";
+    rotate.setAttribute("aria-label", rotate.title);
+    app.classList.toggle("home-wide", atHome && wide);
+    if(atHome || !wide){
+      mode = null;
+      app.classList.remove("solo-wide");
+      counter.inert = game.inert = false;
+      applyAutoScale();
+      return;
+    }
+    const available = toggle.checked && game.style.display !== "none";
+    const gameOpen = document.getElementById("sasoiGame")?.style.display === "block";
+    const next = available ? (requested || mode || (gameOpen ? "game" : "counter")) : "counter";
+    if(next === "counter" && mode === "game") pauseGame();
+    mode = next;
+    app.classList.add("solo-wide");
+    applyAutoScale();
+    counter.inert = mode !== "counter";
+    game.inert = mode !== "game";
+    gameButton.disabled = !available;
+    rail.querySelectorAll(".solo-view").forEach(button => {
+      button.setAttribute("aria-pressed", String(button.dataset.view === mode));
+    });
+    fit();
+  }
+
+  rotate.addEventListener("click", () => {
+    if(mode) previousMode = mode;
+    if(innerWidth > innerHeight) overview = !overview;
+    else soloAxes.turned = !soloAxes.turned;
+    const gameOpen = document.getElementById("sasoiGame")?.style.display === "block";
+    update(gameOpen ? "game" : previousMode);
+    game.dispatchEvent(new Event("sasoi-layout-change"));
+  });
+  rail.addEventListener("click", event => {
+    const button = event.target.closest(".solo-view");
+    if(button) update(button.dataset.view);
+  });
+  rail.addEventListener("click", event => {
+    if(mode === "game" && event.target.closest("#doubleCounterBackBtn")) pauseGame();
+  }, true);
+  const screens = new MutationObserver(() => update());
+  for(const page of [home,screen]) screens.observe(page, {attributes:true, attributeFilter:["class"]});
+  new ResizeObserver(fit).observe(counter);
+  window.addEventListener("resize", () => {
+    const restore = overview && innerWidth <= innerHeight;
+    update();
+    if(restore) game.dispatchEvent(new Event("sasoi-layout-change"));
+  });
+  toggle.addEventListener("change", () => queueMicrotask(() => update()));
+  update();
+}
+document.addEventListener("DOMContentLoaded", initSoloWideView);
+
 function applyAutoScale() {
-  const baseW = 400;  
-  const baseH = 800;  
-  const screenW = window.innerWidth;
-  const screenH = window.innerHeight;
+  const homeWide = document.getElementById("appScaleWrapper")?.classList.contains("home-wide");
+  const baseW = homeWide ? 760 : 400;
+  const baseH = homeWide ? 360 : 800;
+  const screenW = soloAxes.turned ? window.innerHeight : window.innerWidth;
+  const screenH = soloAxes.turned ? window.innerWidth : window.innerHeight;
   const scale = Math.min(screenW/baseW, screenH/baseH);
   const app = document.getElementById("appScaleWrapper");
   if(!app) return;
+  if(app.classList.contains("solo-wide")){
+    app.style.transform = "scale(1)";
+    app.style.left = app.style.top = "0px";
+    return;
+  }
   app.style.transform = `scale(${scale})`;
   app.style.transformOrigin = "top left";
   app.style.position = "fixed";
@@ -11082,7 +11648,7 @@ const baitVibrationToggle =
 
 // 保存データ読み込み
 const savedBaitVibration =
-    localStorage.getItem("baitVibrationEnabled");
+    biteStore.getItem("baitVibrationEnabled");
 
 if(savedBaitVibration !== null){
 
@@ -11108,7 +11674,7 @@ baitVibrationToggle.addEventListener("change",()=>{
         baitVibrationToggle.checked;
 
 
-    localStorage.setItem(
+    biteStore.setItem(
         "baitVibrationEnabled",
         isBaitVibrationEnabled
     );
@@ -11118,7 +11684,7 @@ baitVibrationToggle.addEventListener("change",()=>{
     // ------------------------
     // 保存されている設定時間を読み込む
     // ------------------------
-    const savedMinutes = localStorage.getItem("baitTimerMinutes");
+    const savedMinutes = biteStore.getItem("baitTimerMinutes");
 
     if (savedMinutes) {
 
@@ -11176,7 +11742,7 @@ baitVibrationToggle.addEventListener("change",()=>{
 
 
         // 設定保存
-        localStorage.setItem(
+        biteStore.setItem(
             "baitTimerMinutes",
             baitTimerMinutes
         );
@@ -11304,7 +11870,7 @@ document.addEventListener(
             hiddenTime - appVisibleTime > 3000
         ){
 
-            localStorage.setItem(
+            biteStore.setItem(
                 "lastHiddenTime",
                 hiddenTime
             );
@@ -11732,15 +12298,21 @@ console.log("PartnerMind.js を読み込みました");
 ========================= -->
 <script>
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js')
-      .then(reg => {
-        console.log('SW registered:', reg);
-      })
-      .catch(err => {
-        console.log('SW registration failed:', err);
-      });
-  });
+  // 画面を開いたままの再読み込みは行わず、次回用の本体を準備する。
+  async function checkAppUpdate(reconnected) {
+    if (!navigator.onLine) return;
+    try {
+      const reg = await navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'});
+      if (reconnected && reg.active) await reg.update();
+      if (reg.active && !reg.installing && !reg.waiting) {
+        reg.active.postMessage('refresh-double-bite');
+      }
+    } catch (error) {
+      console.warn('更新確認を保留しました。', error);
+    }
+  }
+  window.addEventListener('load', () => checkAppUpdate(false));
+  window.addEventListener('online', () => checkAppUpdate(true));
 }
 </script>
 

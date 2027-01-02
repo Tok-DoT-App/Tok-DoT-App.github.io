@@ -565,7 +565,7 @@ suspendForRestore(){
     for(const side of ["left","right"]) this.cancelCatchBatch(side);
     // 訂正時の成長差分や終了時のひと言は旧人格に属する。当日のカウントは維持。
     try{
-        localStorage.removeItem("partnerMindMilestones");
+        biteStore.removeItem("partnerMindMilestones");
     }catch(error){
         console.warn("旧端末の当日記録を解除できませんでした",error);
     }
@@ -1121,7 +1121,7 @@ resetMilestones(restore = false){
     this.milestones = { day, checked:0, startedAt:null };
     if(restore){
         try{
-            const saved = JSON.parse(localStorage.getItem("partnerMindMilestones"));
+            const saved = JSON.parse(biteStore.getItem("partnerMindMilestones"));
             if(saved?.day === day && Number.isSafeInteger(saved.checked) && saved.checked >= 0){
                 this.milestones.checked = saved.checked;
                 for(const key of ["priorRecord","pausedAt","lastHit","lastWelcome","lastIdle","hitOffset"]){
@@ -1160,7 +1160,7 @@ resetMilestones(restore = false){
 saveMilestones(){
     if(this.restorePending) return;
     try{
-        localStorage.setItem("partnerMindMilestones", JSON.stringify(this.milestones));
+        biteStore.setItem("partnerMindMilestones", JSON.stringify(this.milestones));
     }catch(error){
         console.warn("節目の記録を保存できませんでした", error);
     }
@@ -5706,7 +5706,7 @@ loadPersonalityMemory(){
 
 
     const saved =
-        localStorage.getItem(
+        biteStore.getItem(
             "partnerMindMemory"
         );
 
@@ -5757,7 +5757,7 @@ if(
 loadConversationMemory(){
 
     const saved =
-        localStorage.getItem(
+        biteStore.getItem(
             "partnerMindConversation"
         );
 
@@ -5834,7 +5834,7 @@ this.conversationMemory =
 loadPastTrips(){
     // 自動保存中のカウントは含めず、保存済みレポートから毎回復元する。
     try{
-        const records = JSON.parse(localStorage.getItem("soloRecords") || "[]");
+        const records = JSON.parse(biteStore.getItem("soloRecords") || "[]");
         if(!Array.isArray(records)) return;
         const byId = new Map();
         for(const record of records){
@@ -5888,7 +5888,7 @@ savePastTrips(){
     if(this.restorePending) return;
 
 
-    localStorage.setItem(
+    biteStore.setItem(
 
         "partnerMindTrips",
 
@@ -6841,7 +6841,7 @@ savePersonalityMemory(){
     if(this.restorePending) return;
     this.personalityMemory.trust = this.state.trust;
     try{
-        localStorage.setItem("partnerMindMemory", JSON.stringify(this.personalityMemory));
+        biteStore.setItem("partnerMindMemory", JSON.stringify(this.personalityMemory));
     }catch(error){
         console.warn("相棒の成長を保存できませんでした", error);
     }
@@ -7400,7 +7400,7 @@ this.personalityMemory.favoriteTopic =
 
 this.savePersonalityMemory();
 
-localStorage.setItem(
+biteStore.setItem(
 
     "partnerMindConversation",
 
