@@ -1,6 +1,6 @@
 // Double Bite!! 本体。構成を変える場合はキャッシュ名も更新する。
 const PREFIX = "double-bite-app-v";
-const CACHE_NAME = PREFIX + "159";
+const CACHE_NAME = PREFIX + "160";
 const root = self.registration.scope;
 const url = path => new URL(path, root).href;
 const numbered = n => String(n).padStart(2, "0");

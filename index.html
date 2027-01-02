@@ -8560,7 +8560,7 @@ function checkSoloDay(now = new Date()) {
   if (soloHistoryDate === today) return false;
 
   // 日付の異なる作業履歴は復元対象外。保存済みレポートには触れない。
-  liveHistoryPending = false;
+  cancelLiveHistoryRetry();
   soloHistoryDate = today;
   closeResetSoloModal();
   closeAcConfirmModal();
@@ -8622,10 +8622,42 @@ function scheduleSoloDayCheck() {
 window.addEventListener("pageshow", scheduleSoloDayCheck);
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) scheduleSoloDayCheck();
+  retryLiveHistory();
+});
+window.addEventListener("pagehide", () => {
+  if (!document.hidden) retryLiveHistory();
+});
+window.addEventListener("pageshow", event => {
+  if (event.persisted && !document.hidden) retryLiveHistory();
 });
 
-let liveHistoryPending = false;
-function saveLiveHourlyHistory() {
+// 失敗した操作だけを記憶し、再試行時には最新の当日履歴を使う。
+let liveHistoryPending = null;
+let liveHistoryTimers = [];
+
+function cancelLiveHistoryRetry() {
+  if (!liveHistoryPending) return;
+  for (const timer of liveHistoryTimers) clearTimeout(timer);
+  liveHistoryTimers = [];
+  liveHistoryPending = null;
+}
+
+function retryLiveHistory() {
+  if (!liveHistoryPending) return;
+  if (soloHistoryDate !== getSoloLocalDate(new Date())) {
+    cancelLiveHistoryRetry();
+    return;
+  }
+  if (biteStore.failed("liveHourlyHistory")) return;
+  if (liveHistoryPending === "remove") {
+    // 削除の再試行でも、読み取れない原本には触れない。
+    biteStore.getItem("liveHourlyHistory");
+    if (biteStore.failed("liveHourlyHistory")) return;
+  }
+  saveLiveHourlyHistory(liveHistoryPending);
+}
+
+function saveLiveHourlyHistory(operation = "save") {
   const today = soloHistoryDate;
 
   const data = {
@@ -8634,7 +8666,19 @@ function saveLiveHourlyHistory() {
     history: liveHourlyHistory
   };
 
-  liveHistoryPending = !biteStore.setItem("liveHourlyHistory", JSON.stringify(data));
+  const saved = operation === "remove"
+    ? biteStore.removeItem("liveHourlyHistory")
+    : biteStore.setItem("liveHourlyHistory", JSON.stringify(data));
+  if (saved) {
+    cancelLiveHistoryRetry();
+    return;
+  }
+
+  // 同じ未保存期間中の追加操作や再試行でタイマーを増やさない。
+  if (!liveHistoryPending && !biteStore.failed("liveHourlyHistory")) {
+    liveHistoryTimers = [5000, 30000].map(ms => setTimeout(retryLiveHistory, ms));
+  }
+  liveHistoryPending = operation;
 }
 
 function loadLiveHourlyHistory() {
@@ -8643,7 +8687,7 @@ function loadLiveHourlyHistory() {
     for (const side of ["left","right","total"]) soloHourlyHistory[side] = [...liveHourlyHistory[side]];
     return;
   }
-  liveHistoryPending = false;
+  cancelLiveHistoryRetry();
   const saved = JSON.parse(biteStore.getItem("liveHourlyHistory") || "null");
   if (biteStore.failed("liveHourlyHistory") && soloHistoryDate === getSoloLocalDate(new Date())) {
     for (const side of ["left","right","total"]) soloHourlyHistory[side] = [...liveHourlyHistory[side]];
@@ -10180,6 +10224,7 @@ function startPartnerMindThinking(){
 
 // ホームからの再入場ではクリアしない。
 function enterSoloCounterWithConfirm() {
+  retryLiveHistory();
   // まず今日のデータをロードしてカウンターを復元
   loadLiveHourlyHistory();
   const totalLeft  = liveHourlyHistory.left.reduce((a,b)=>a+b,0);
@@ -10217,7 +10262,7 @@ function confirmAllClearSolo() {
   liveHourlyHistory = JSON.parse(JSON.stringify(soloHourlyHistory));
 
   // --- localStorage削除（存在すれば） ---
-  liveHistoryPending = !biteStore.removeItem("liveHourlyHistory");
+  saveLiveHourlyHistory("remove");
 
  // --- グラフ再描画（存在すれば） ---
 if (typeof updateGraphDisplay === "function") {
@@ -12195,6 +12240,7 @@ resetSasoiToMenu();
       // ホーム画面へ戻る
       // =================================
 
+      retryLiveHistory();
       showScreen(
         "entryScreen"
       );
